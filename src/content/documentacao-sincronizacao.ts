@@ -132,7 +132,8 @@ export const CAPITULO_SINCRONIZACAO: DocCapitulo = {
               ["base_api_stg", "Páginas de veículos acumuladas até a coleta fechar"],
               ["importar_base_api(uuid)", "Abre (ou retoma) o job e já adianta o que couber no orçamento"],
               ["processar_base_api(uuid, seg)", "Executa as fases: lookups → associados → veiculos → finalizar"],
-              ["processar_base_api_worker()", "Cron de 1 em 1 minuto; continua um job por vez, serializado por advisory lock"],
+              ["processar_base_api_worker()", "Cron de 1 em 1 minuto só na janela 02h–08h (BRT), seg–sex; continua um job por vez, serializado por advisory lock"],
+              ["enfileirar_base_diaria()", "Reabre a carga da base às 02h (BRT), seg–sex — única carga do dia"],
             ],
           },
         },
@@ -181,10 +182,11 @@ export const CAPITULO_SINCRONIZACAO: DocCapitulo = {
           tipo: "texto",
           titulo: "Mecanismo atual",
           conteudo:
-            "enfileirar_sync_diario() reabre o ciclo às 06h e às 13h (BRT). Cobrança volta para a fila " +
-            "_sync_queue; base tem tabela de job e worker próprios, senão ficaria horas atrás dos ciclos " +
-            "de cobrança. Reenfileirar é barato: as rotinas pulam sozinhas quando o dado ainda está " +
-            "fresco (o ciclo recente é ignorado se terminou há menos de 6h).",
+            "enfileirar_sync_modulos() reabre o ciclo em dias úteis: às 06h (BRT) cobrança, eventos e MGF; " +
+            "às 13h só cobrança. O worker da fila (_processar_fila_sync) roda só das 06h às 19h, seg–sex. " +
+            "A base tem tabela de job e worker próprios e é carregada uma vez por dia útil, de madrugada " +
+            "(enfileirar_base_diaria às 02h; worker até 08h). Edge functions de fila (WhatsApp agendado, " +
+            "backfill, Uon1 Sign, Uon1 Trust) só são chamadas pelo cron quando há item pendente.",
         },
         {
           tipo: "lista",
