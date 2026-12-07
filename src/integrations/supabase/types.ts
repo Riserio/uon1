@@ -12344,10 +12344,15 @@ export type Database = {
       }
       eh_equipe_interna: { Args: { _uid: string }; Returns: boolean }
       eh_veiculo_ativo: { Args: { p_situacao: string }; Returns: boolean }
+      enfileirar_base_diaria: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
       enfileirar_sync_diario: {
         Args: Record<PropertyKey, never>
         Returns: Json
       }
+      enfileirar_sync_modulos: { Args: { p_modulos: string[] }; Returns: Json }
       enqueue_recurrent_backfills: {
         Args: Record<PropertyKey, never>
         Returns: {

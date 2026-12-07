@@ -393,6 +393,13 @@
       "when": 1795279184141,
       "tag": "0055_radar_prospects",
       "breakpoints": true
+    },
+    {
+      "idx": 56,
+      "version": "7",
+      "when": 1796664700391,
+      "tag": "0056_otimizar_crons_consumo",
+      "breakpoints": true
     }
   ]
 }
