@@ -53,6 +53,7 @@ export default function Corretoras() {
   const [parceiroDialogOpen, setParceiroDialogOpen] = useState(false);
   const [selectedCorretoraForHistory, setSelectedCorretoraForHistory] = useState<{ id: string; nome: string } | null>(null);
   const [uploadingLogo, setUploadingLogo] = useState(false);
+  const [exclusoes, setExclusoes] = useState<Record<string, string | null>>({});
   const { lookupCep, loading: cepLoading } = useCepLookup();
 
   useEffect(() => { fetchCorretoras(); }, []);
@@ -78,6 +79,10 @@ export default function Corretoras() {
     const { data, error } = await supabase.from('corretoras').select('*').order('nome').limit(999999);
     if (error) toast.error('Erro ao carregar associações');
     else setCorretoras(data || []);
+    const { data: fila } = await supabase.from('corretoras_exclusao_fila' as any).select('corretora_id, erro');
+    const mapa: Record<string, string | null> = {};
+    ((fila as any[]) || []).forEach((f) => { mapa[f.corretora_id] = f.erro; });
+    setExclusoes(mapa);
   };
 
   const handleSave = async () => {
@@ -109,22 +114,14 @@ export default function Corretoras() {
   };
 
   const handleDelete = async (id: string) => {
-    if (!confirm('Excluir esta associação?')) return;
-    const { data, error } = await supabase
-      .from('corretoras')
-      .delete()
-      .eq('id', id)
-      .select('id');
+    if (!confirm('Excluir esta associação? Todos os dados dela (incluindo a base do BI) serão apagados definitivamente.')) return;
+    const { error } = await supabase.rpc('solicitar_exclusao_corretora' as any, { p_corretora_id: id } as any);
     if (error) {
       console.error('Erro ao excluir corretora:', error);
       toast.error(`Erro ao excluir: ${error.message}`);
       return;
     }
-    if (!data || data.length === 0) {
-      toast.error('Você não tem permissão para excluir esta associação.');
-      return;
-    }
-    toast.success('Excluída!');
+    toast.success('Exclusão iniciada. Os dados são apagados em segundo plano e a associação sai da lista em alguns minutos.');
     fetchCorretoras();
   };
 
@@ -243,7 +240,14 @@ export default function Corretoras() {
                     <TableCell>
                       <Checkbox checked={selectedCorretoras.includes(item.id)} onCheckedChange={() => toggleSelectCorretora(item.id)} />
                     </TableCell>
-                    <TableCell className="font-medium">{item.nome}</TableCell>
+                    <TableCell className="font-medium">
+                      {item.nome}
+                      {item.id in exclusoes && (
+                        exclusoes[item.id]
+                          ? <Badge variant="destructive" className="ml-2" title={exclusoes[item.id] || ''}>Erro na exclusão</Badge>
+                          : <Badge variant="secondary" className="ml-2">Excluindo…</Badge>
+                      )}
+                    </TableCell>
                     <TableCell className="hidden md:table-cell text-muted-foreground">{item.cnpj || '-'}</TableCell>
                     <TableCell className="hidden lg:table-cell text-muted-foreground">{item.susep || '-'}</TableCell>
                     <TableCell className="hidden sm:table-cell text-muted-foreground">{item.telefone || '-'}</TableCell>
@@ -262,7 +266,7 @@ export default function Corretoras() {
                         <Button variant="ghost" size="icon" className="h-8 w-8 rounded-lg" onClick={() => openDialog(item)} title="Editar">
                           <Pencil className="h-4 w-4" />
                         </Button>
-                        <Button variant="ghost" size="icon" className="h-8 w-8 rounded-lg text-destructive hover:text-destructive" onClick={() => handleDelete(item.id)} title="Excluir">
+                        <Button variant="ghost" size="icon" className="h-8 w-8 rounded-lg text-destructive hover:text-destructive" onClick={() => handleDelete(item.id)} disabled={item.id in exclusoes && !exclusoes[item.id]} title={exclusoes[item.id] ? "Tentar excluir novamente" : "Excluir"}>
                           <Trash2 className="h-4 w-4" />
                         </Button>
                       </div>
