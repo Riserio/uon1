@@ -1,4 +1,4 @@
-import { Fragment, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
 import { Link, Navigate, useParams } from "react-router-dom";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -11,6 +11,7 @@ import {
   Play,
   Send,
   ChevronDown,
+  ChevronLeft,
   ChevronRight,
   Download,
   Info,
@@ -34,6 +35,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { controlarCampanha, type OperacaoCampanha } from "@/lib/radar/newsletter";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -395,6 +397,13 @@ export default function RadarCampanha() {
     const t = busca.trim().toLowerCase();
     return (envios.data ?? []).filter((e) => f.testa(e) && (!t || [e.email, e.nome, e.associacao].some((x) => (x ?? "").toLowerCase().includes(t))));
   }, [envios.data, filtro, busca]);
+  // paginação: a lista inteira fica em memória (filtros, contagens e exportação usam tudo)
+  const [pagina, setPagina] = useState(0);
+  const [porPagina, setPorPagina] = useState(25);
+  useEffect(() => setPagina(0), [filtro, busca, porPagina]);
+  const totalPaginas = Math.max(1, Math.ceil(lista.length / porPagina));
+  const paginaAtual = Math.min(pagina, totalPaginas - 1);
+  const visiveis = lista.slice(paginaAtual * porPagina, (paginaAtual + 1) * porPagina);
 
   const [limiteNovo, setLimiteNovo] = useState("");
   const controle = useMutation({
@@ -800,7 +809,7 @@ export default function RadarCampanha() {
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-border/40">
-                        {lista.map((e) => {
+                        {visiveis.map((e) => {
                           const exp = aberto === e.id;
                           return (
                             <Fragment key={e.id}>
@@ -884,6 +893,51 @@ export default function RadarCampanha() {
                       </tbody>
                     </table>
                   </div>
+                  {lista.length > 0 && (
+                    <div className="pt-1 flex items-center justify-between gap-3 flex-wrap text-xs text-muted-foreground">
+                      <span>
+                        {paginaAtual * porPagina + 1}–{Math.min((paginaAtual + 1) * porPagina, lista.length)} de {lista.length}
+                      </span>
+                      <div className="flex items-center gap-2">
+                        <span>Por página</span>
+                        <Select value={String(porPagina)} onValueChange={(v) => setPorPagina(Number(v))}>
+                          <SelectTrigger className="h-8 w-[76px] rounded-full text-xs">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {[25, 50, 100].map((n) => (
+                              <SelectItem key={n} value={String(n)}>
+                                {n}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="h-8 w-8 rounded-full"
+                          disabled={paginaAtual === 0}
+                          onClick={() => setPagina(paginaAtual - 1)}
+                          aria-label="Página anterior"
+                        >
+                          <ChevronLeft className="h-4 w-4" />
+                        </Button>
+                        <span className="min-w-[64px] text-center">
+                          {paginaAtual + 1} de {totalPaginas}
+                        </span>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="h-8 w-8 rounded-full"
+                          disabled={paginaAtual >= totalPaginas - 1}
+                          onClick={() => setPagina(paginaAtual + 1)}
+                          aria-label="Próxima página"
+                        >
+                          <ChevronRight className="h-4 w-4" />
+                        </Button>
+                      </div>
+                    </div>
+                  )}
                   <p className="text-[11px] text-muted-foreground">
                     Abertura é contada quando o programa de e-mail carrega as imagens: alguns (como o Apple Mail) carregam sozinhos e outros bloqueiam, então
                     use como tendência. Clique, inscrição e descadastro são registrados com precisão.
