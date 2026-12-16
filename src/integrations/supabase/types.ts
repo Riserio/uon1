@@ -3574,6 +3574,37 @@ export type Database = {
         }
         Relationships: []
       }
+      corretoras_exclusao_fila: {
+        Row: {
+          atualizado_em: string | null
+          corretora_id: string
+          erro: string | null
+          linhas_apagadas: number
+          nome: string | null
+          solicitado_em: string
+          solicitado_por: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          atualizado_em?: string | null
+          corretora_id: string
+          erro?: string | null
+          linhas_apagadas?: number
+          nome?: string | null
+          solicitado_em?: string
+          solicitado_por?: string | null
+        }
+        Update: {
+          atualizado_em?: string | null
+          corretora_id?: string
+          erro?: string | null
+          linhas_apagadas?: number
+          nome?: string | null
+          solicitado_em?: string
+          solicitado_por?: string | null
+        }
+        Relationships: []
+      }
       detran_mg_credenciais: {
         Row: {
           ativo: boolean
@@ -12388,6 +12419,10 @@ export type Database = {
         }
         Returns: Json
       }
+      excluir_corretoras_worker: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
       executar_importacao_hinova_bg: {
         Args: {
           p_corretora_id: string
@@ -12839,6 +12874,10 @@ export type Database = {
       sga_proxima_data_inicio: {
         Args: { _corretora_id: string }
         Returns: string
+      }
+      solicitar_exclusao_corretora: {
+        Args: { p_corretora_id: string }
+        Returns: Json
       }
       status_backfill_cobranca: {
         Args: Record<PropertyKey, never>
