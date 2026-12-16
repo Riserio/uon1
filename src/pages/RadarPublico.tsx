@@ -143,7 +143,7 @@ export default function RadarPublico() {
       <main className="max-w-5xl mx-auto px-4 sm:px-6 py-6 sm:py-10 space-y-6">
         <div className="space-y-2">
           <h1 className="text-3xl sm:text-4xl font-bold tracking-tight">Radar do Mutualismo</h1>
-          <p className="text-lg font-medium text-foreground/80">Notícias da proteção patrimonial veicular</p>
+          <p className="text-lg font-medium text-foreground/80">Notícias sobre a Proteção Patrimonial Mutualista</p>
           <p className="text-muted-foreground max-w-2xl">
             O que órgãos oficiais e o setor publicam sobre proteção patrimonial mutualista e proteção veicular, reunido pela Vangard Gestora.
             {ultimaColeta ? ` Atualizado ${ha(ultimaColeta)}.` : ""}

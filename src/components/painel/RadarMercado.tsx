@@ -149,7 +149,7 @@ export function RadarMercado({ admin }: { admin: boolean }) {
           <div className="min-w-0">
             <h2 className="text-lg font-bold tracking-tight">Radar do Mutualismo</h2>
             <p className="text-xs text-muted-foreground truncate">
-              Notícias da proteção patrimonial veicular{extras.data?.ultimaColeta ? `, atualizado ${ha(extras.data.ultimaColeta)}` : ""}
+              Notícias sobre a Proteção Patrimonial Mutualista{extras.data?.ultimaColeta ? `, atualizado ${ha(extras.data.ultimaColeta)}` : ""}
             </p>
           </div>
           {admin && (
