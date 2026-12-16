@@ -54,7 +54,7 @@ export default function RadarNewsletter() {
               <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-primary">Newsletter</p>
               <h1 className="font-serif text-2xl font-semibold">Inscrição confirmada</h1>
               <p className="text-muted-foreground">
-                {estado.email ? <strong className="text-foreground">{estado.email}</strong> : "Seu e-mail"} vai receber as novidades do Radar Mutualista sempre que
+                {estado.email ? <strong className="text-foreground">{estado.email}</strong> : "Seu e-mail"} vai receber as novidades do Radar do Mutualismo sempre que
                 houver matéria nova.
               </p>
             </>
@@ -70,7 +70,7 @@ export default function RadarNewsletter() {
           )}
           {estado.fase !== "carregando" && (
             <Link to="/radar" className="inline-block pt-2">
-              <Button className="rounded-xl">Ir para o Radar Mutualista</Button>
+              <Button className="rounded-xl">Ir para o Radar do Mutualismo</Button>
             </Link>
           )}
         </div>

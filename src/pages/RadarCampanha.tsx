@@ -199,8 +199,8 @@ function baixar(nome: string, conteudo: string) {
 function linkLegivel(url: string) {
   try {
     const u = new URL(url);
-    if (u.pathname.startsWith("/radar") && u.searchParams.get("assinar") === "1") return "Inscrição no Radar Mutualista";
-    if (u.pathname === "/radar") return "Radar Mutualista (página)";
+    if (u.pathname.startsWith("/radar") && u.searchParams.get("assinar") === "1") return "Inscrição no Radar do Mutualismo";
+    if (u.pathname === "/radar") return "Radar do Mutualismo (página)";
     return `${u.hostname.replace(/^www\./, "")}${u.pathname === "/" ? "" : u.pathname}`;
   } catch {
     return url;

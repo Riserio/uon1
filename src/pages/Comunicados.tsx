@@ -183,7 +183,7 @@ export default function Comunicados() {
         <PageHeader
           icon={Megaphone}
           title="Comunicados"
-          subtitle="Entram no Radar Mutualista na ordem de data, junto com as notícias"
+          subtitle="Entram no Radar do Mutualismo na ordem de data, junto com as notícias"
           actions={
             <Button onClick={abrirNovo} className="gap-2 rounded-xl">
               <Plus className="h-4 w-4" /> Novo comunicado

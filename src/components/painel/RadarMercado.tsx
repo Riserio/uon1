@@ -55,7 +55,7 @@ export function LogoFonte({ item, grande }: { item: ItemRadar; grande?: boolean 
 }
 
 /**
- * Radar Mutualista: notícias sobre proteção patrimonial mutualista e proteção
+ * Radar do Mutualismo: notícias sobre proteção patrimonial mutualista e proteção
  * veicular (coleta diária no banco) junto com os comunicados internos. Um
  * destaque que troca sozinho e, abaixo, a lista com rolagem própria, que só
  * busca a próxima página quando a pessoa chega ao fim. Tocar numa notícia
@@ -143,11 +143,11 @@ export function RadarMercado({ admin }: { admin: boolean }) {
   const ir = (d: number) => setAtivo((a) => (a + d + destaques.length) % destaques.length);
 
   return (
-    <section className="rounded-3xl border border-border/40 bg-card shadow-sm overflow-hidden flex flex-col h-full min-h-[560px]" aria-label="Radar Mutualista">
+    <section className="rounded-3xl border border-border/40 bg-card shadow-sm overflow-hidden flex flex-col h-full min-h-[560px]" aria-label="Radar do Mutualismo">
       <header className="px-5 pt-4 pb-3 space-y-2.5">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <h2 className="text-lg font-bold tracking-tight">Radar Mutualista</h2>
+            <h2 className="text-lg font-bold tracking-tight">Radar do Mutualismo</h2>
             <p className="text-xs text-muted-foreground truncate">
               Notícias da proteção patrimonial veicular{extras.data?.ultimaColeta ? `, atualizado ${ha(extras.data.ultimaColeta)}` : ""}
             </p>

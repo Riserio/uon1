@@ -1,5 +1,5 @@
 import { imgLogoVangard, LOGO_VANGARD_URL } from "../_shared/marca-vangard.ts";
-// Radar Mutualista — textos padrão dos e-mails da newsletter.
+// Radar do Mutualismo — textos padrão dos e-mails da newsletter.
 // Os modelos ficam em email_templates (tipos radar_confirmacao e radar_novidades),
 // editáveis em Central de Atendimento → E-mails → Templates. Sem modelo ativo,
 // vale o texto abaixo. Variáveis no formato {{nome}}.
@@ -21,7 +21,7 @@ export function preencher(texto: string, v: Valores, html: boolean): string {
 
 /** Nome e subtítulo do Radar no cabeçalho escuro dos e-mails. */
 export const CABECALHO_RADAR =
-  '📡 Radar Mutualista<div style="margin-top:4px;font-family:-apple-system,BlinkMacSystemFont,\'Segoe UI\',Roboto,Arial,sans-serif;font-size:12px;font-weight:500;color:#cbd5e1;">Notícias da proteção patrimonial veicular</div>';
+  '📡 Radar do Mutualismo<div style="margin-top:4px;font-family:-apple-system,BlinkMacSystemFont,\'Segoe UI\',Roboto,Arial,sans-serif;font-size:12px;font-weight:500;color:#cbd5e1;">Notícias da proteção patrimonial veicular</div>';
 
 const LOGO_UON1 = "https://uon1.com.br/assets/uon1-logo-CPDoIAps.png";
 const LOGO_VANGARD = LOGO_VANGARD_URL;
@@ -69,10 +69,10 @@ ${conteudo}
 </html>`;
 
 export const PADRAO_CONFIRMACAO = {
-  nome: "Radar Mutualista — Confirmação de inscrição",
-  assunto: "Confirme sua inscrição no Radar Mutualista",
+  nome: "Radar do Mutualismo — Confirmação de inscrição",
+  assunto: "Confirme sua inscrição no Radar do Mutualismo",
   corpo: casca(
-    "Confirme sua inscrição - Radar Mutualista",
+    "Confirme sua inscrição - Radar do Mutualismo",
     CABECALHO_RADAR,
     `    <div style="font-size:11px;font-weight:700;letter-spacing:2px;text-transform:uppercase;color:#362C89;">Newsletter</div>
 
@@ -80,7 +80,7 @@ export const PADRAO_CONFIRMACAO = {
 
     <p style="margin:0 0 22px;font-size:14px;line-height:1.7;color:#475569;">
       Olá{{saudacao}}.<br><br>
-      Recebemos o pedido para enviar a este endereço as novidades do <strong>Radar Mutualista</strong>: o que órgãos oficiais
+      Recebemos o pedido para enviar a este endereço as novidades do <strong>Radar do Mutualismo</strong>: o que órgãos oficiais
       e o setor publicam sobre proteção patrimonial mutualista e proteção veicular, reunido pela Vangard Gestora.
     </p>
 
@@ -103,15 +103,15 @@ export const PADRAO_CONFIRMACAO = {
     <p style="margin:22px 0 0;font-size:13px;line-height:1.6;color:#64748b;">
       Não foi você? É só ignorar este e-mail: sem a confirmação, nada será enviado.
     </p>`,
-    "Você recebeu este e-mail porque este endereço foi informado na página do Radar Mutualista.<br>Vangard Gestora · plataforma desenvolvida por <strong>UON1</strong>.",
+    "Você recebeu este e-mail porque este endereço foi informado na página do Radar do Mutualismo.<br>Vangard Gestora · plataforma desenvolvida por <strong>UON1</strong>.",
   ),
 };
 
 export const PADRAO_NOVIDADES = {
-  nome: "Radar Mutualista — Novidades",
-  assunto: "Radar Mutualista: {{quantidade}} novidades de {{data}}",
+  nome: "Radar do Mutualismo — Novidades",
+  assunto: "Radar do Mutualismo: {{quantidade}} novidades de {{data}}",
   corpo: casca(
-    "Radar Mutualista - {{data}}",
+    "Radar do Mutualismo - {{data}}",
     CABECALHO_RADAR,
     `    <div style="font-size:11px;font-weight:700;letter-spacing:2px;text-transform:uppercase;color:#FF5515;">Novidades de {{data}}</div>
 
@@ -129,7 +129,7 @@ export const PADRAO_NOVIDADES = {
         <a href="{{link_radar}}" style="display:block;padding:16px;font-size:16px;font-weight:800;color:#ffffff;text-decoration:none;">Ver o Radar completo</a>
       </td></tr>
     </table>`,
-    `Você recebe este e-mail porque assinou a newsletter do Radar Mutualista e autorizou comunicações da Vangard Gestora.<br>
+    `Você recebe este e-mail porque assinou a newsletter do Radar do Mutualismo e autorizou comunicações da Vangard Gestora.<br>
     <a href="{{link_cancelar}}" style="color:#64748b;text-decoration:underline;">Cancelar inscrição</a> · Notícias de fontes públicas; o conteúdo pertence ao veículo de origem.`,
   ),
 };
@@ -191,7 +191,7 @@ export function blocoNoticias(lista: Noticia[], linkRadar = ""): string {
 }
 
 
-const RODAPE_ASSINANTE = `Você recebe este e-mail porque assinou a newsletter do Radar Mutualista e autorizou comunicações da Vangard Gestora.<br>
+const RODAPE_ASSINANTE = `Você recebe este e-mail porque assinou a newsletter do Radar do Mutualismo e autorizou comunicações da Vangard Gestora.<br>
     <a href="{{link_cancelar}}" style="color:#64748b;text-decoration:underline;">Cancelar inscrição</a>`;
 const RODAPE_PROSPECT = `Você recebe este e-mail da Vangard Gestora porque sua associação atua em proteção veicular e este contato está publicado em canais institucionais.<br>
     Não quer receber? <a href="{{link_cancelar}}" style="color:#64748b;text-decoration:underline;">Descadastre-se</a> e não enviaremos mais.`;

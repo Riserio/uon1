@@ -1,4 +1,4 @@
-// Radar Mutualista: troca o link do Google Notícias pelo endereço real da matéria.
+// Radar do Mutualismo: troca o link do Google Notícias pelo endereço real da matéria.
 // O Google às vezes barra quem abre os links dele ("We're sorry... automated
 // queries"); com o link direto a notícia abre no site de origem.
 //

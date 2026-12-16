@@ -249,7 +249,7 @@ export default function RadarGestao() {
               </Button>
             </Link>
             <div className="min-w-0">
-              <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">Radar Mutualista: público</h1>
+              <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">Radar do Mutualismo: público</h1>
               <p className="text-sm text-muted-foreground truncate">
                 Visitas da página pública, assinantes da newsletter e campanhas.{" "}
                 <a href={linkPublico} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">
@@ -722,9 +722,9 @@ type ItemCampanha = {
 };
 type CampoTexto = "assunto" | "titulo" | "mensagem";
 
-/** Botão padrão da campanha: convite para assinar o Radar Mutualista. */
+/** Botão padrão da campanha: convite para assinar o Radar do Mutualismo. */
 const BOTAO_PADRAO = {
-  texto: "Inscreva-se no Radar Mutualista",
+  texto: "Inscreva-se no Radar do Mutualismo",
   url: `${urlPublica()}/radar?assinar=1&utm_source=campanha`,
 };
 
@@ -739,7 +739,7 @@ function textoAutomatico(itens: ItemCampanha[]): Record<CampoTexto, string> {
   if (itens.length === 1) {
     const [i] = itens;
     return {
-      assunto: corta(`Radar Mutualista: ${i.titulo}`, 150),
+      assunto: corta(`Radar do Mutualismo: ${i.titulo}`, 150),
       titulo: corta(i.titulo, 150),
       mensagem:
         i.tipo === "comunicado"
@@ -752,7 +752,7 @@ function textoAutomatico(itens: ItemCampanha[]): Record<CampoTexto, string> {
     qtdComunicados && plural(qtdComunicados, "comunicado da Vangard Gestora", "comunicados da Vangard Gestora"),
   ].filter(Boolean);
   return {
-    assunto: `Radar Mutualista: ${itens.length} novidades de ${hoje}`,
+    assunto: `Radar do Mutualismo: ${itens.length} novidades de ${hoje}`,
     titulo: `${itens.length} novidades no Radar`,
     mensagem: `Reunimos ${partes.join(" e ")} sobre proteção patrimonial mutualista e proteção veicular. Toque em um item para ler na íntegra.`,
   };
@@ -1041,7 +1041,7 @@ function NovaCampanha({
             </div>
           </div>
           <p className="text-[11px] text-muted-foreground">
-            Por padrão o botão leva à inscrição no Radar Mutualista. Troque o texto e o link se quiser outro destino; apague os dois para enviar sem botão.
+            Por padrão o botão leva à inscrição no Radar do Mutualismo. Troque o texto e o link se quiser outro destino; apague os dois para enviar sem botão.
             {(botaoTexto !== BOTAO_PADRAO.texto || botaoUrl !== BOTAO_PADRAO.url) && (
               <>
                 {" "}
