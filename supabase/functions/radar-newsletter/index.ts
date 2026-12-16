@@ -1,4 +1,4 @@
-// Radar do mercado — newsletter da página pública /radar.
+// Radar Mutualista — newsletter da página pública /radar.
 // Ações:
 //   assinar           (público) e-mail + aceite de comunicações → e-mail de confirmação
 //   confirmar         (público) token do e-mail → assinatura ativa
@@ -25,7 +25,7 @@ import { blocoNoticias, emailCampanha, PADRAO_CONFIRMACAO, PADRAO_NOVIDADES, pre
 const URL_PADRAO = "https://vangard.uon1.com.br";
 const REMETENTE_PADRAO = "Vangard Gestora <vangard@uon1.com.br>";
 export const TEXTO_ACEITE =
-  "Aceito receber por e-mail as novidades do Radar e comunicações e publicidade da Vangard Gestora. Posso cancelar quando quiser.";
+  "Aceito receber por e-mail as novidades do Radar Mutualista e comunicações e publicidade da Vangard Gestora. Posso cancelar quando quiser.";
 const MAX_NOTICIAS = 15;
 const LOTE = 100; // limite do envio em lote do Resend
 

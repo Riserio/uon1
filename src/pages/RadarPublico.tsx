@@ -22,7 +22,7 @@ const TROCA_MS = 8000;
 const ha = (iso: string) => formatDistanceToNow(parseISO(iso), { addSuffix: true, locale: ptBR });
 
 /**
- * Radar do mercado aberto ao público (link do Instagram da Vangard). Notícias
+ * Radar Mutualista aberto ao público (link do Instagram da Vangard). Notícias
  * coletadas e os comunicados marcados como "interno e externo", na mesma fila
  * por data (os somente internos não aparecem aqui). As mais novas
  * passam em carrossel no cartão de destaque e também ficam na grade abaixo,
@@ -48,7 +48,7 @@ export default function RadarPublico() {
   const categoria = filtro === "tudo" ? null : filtro;
 
   useEffect(() => {
-    document.title = "Radar do mercado | Vangard Gestora";
+    document.title = "Radar Mutualista | Vangard Gestora";
     registrarVisita("radar");
     // link "Inscreva-se" das campanhas: já abre o formulário da newsletter
     if (new URLSearchParams(window.location.search).get("assinar") === "1") {
@@ -105,7 +105,7 @@ export default function RadarPublico() {
   const compartilhar = async () => {
     const url = window.location.href;
     try {
-      if (navigator.share) await navigator.share({ title: "Radar do mercado | Vangard Gestora", url });
+      if (navigator.share) await navigator.share({ title: "Radar Mutualista | Vangard Gestora", url });
       else {
         await navigator.clipboard.writeText(url);
         toast.success("Link copiado");
@@ -142,7 +142,8 @@ export default function RadarPublico() {
 
       <main className="max-w-5xl mx-auto px-4 sm:px-6 py-6 sm:py-10 space-y-6">
         <div className="space-y-2">
-          <h1 className="text-3xl sm:text-4xl font-bold tracking-tight">Radar do mercado</h1>
+          <h1 className="text-3xl sm:text-4xl font-bold tracking-tight">Radar Mutualista</h1>
+          <p className="text-lg font-medium text-foreground/80">Notícias da proteção patrimonial veicular</p>
           <p className="text-muted-foreground max-w-2xl">
             O que órgãos oficiais e o setor publicam sobre proteção patrimonial mutualista e proteção veicular, reunido pela Vangard Gestora.
             {ultimaColeta ? ` Atualizado ${ha(ultimaColeta)}.` : ""}

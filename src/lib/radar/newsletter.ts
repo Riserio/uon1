@@ -1,4 +1,4 @@
-// Newsletter do Radar do mercado: chamadas à função do servidor.
+// Newsletter do Radar Mutualista: chamadas à função do servidor.
 // A inscrição, a confirmação e o cancelamento passam todos pela função
 // (ninguém grava direto na lista de assinantes).
 import { supabase } from "@/integrations/supabase/client";
@@ -6,7 +6,7 @@ import { urlPublica } from "@/lib/trust";
 
 /** Texto do aceite: o mesmo é gravado junto com a inscrição e mostrado no e-mail. */
 export const TEXTO_ACEITE =
-  "Aceito receber por e-mail as novidades do Radar e comunicações e publicidade da Vangard Gestora. Posso cancelar quando quiser.";
+  "Aceito receber por e-mail as novidades do Radar Mutualista e comunicações e publicidade da Vangard Gestora. Posso cancelar quando quiser.";
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 export const emailValido = (e: string) => EMAIL.test(e.trim());

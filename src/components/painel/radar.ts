@@ -1,4 +1,4 @@
-// Radar do mercado: tipos e leitura das notícias, usados no painel e na
+// Radar Mutualista: tipos e leitura das notícias, usados no painel e na
 // página pública /radar. Leitura em páginas: só busca mais quando a pessoa
 // rola até o fim da lista.
 import { supabase } from "@/integrations/supabase/client";

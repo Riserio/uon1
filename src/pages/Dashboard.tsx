@@ -101,7 +101,7 @@ export default function Dashboard() {
           usuariosPendentes={admin ? pendentes : 0}
         />
 
-        {/* Radar do mercado e agenda, lado a lado */}
+        {/* Radar Mutualista e agenda, lado a lado */}
         <div className={`grid gap-4 lg:h-[620px] ${verAgenda || verReunioes ? "lg:grid-cols-2" : ""}`}>
           <RadarMercado admin={admin} />
           {(verAgenda || verReunioes) && <AgendaPainel podeAgenda={verAgenda} podeReunioes={verReunioes} />}

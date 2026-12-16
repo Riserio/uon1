@@ -110,7 +110,7 @@ export function PainelOperacional({ comercial, contratos }: { comercial?: DadosC
     { icone: Stamp, nome: "Finalização de contratos", ok: !contratos?.processando, detalhe: contratos?.processando ? `${contratos.processando} aguardando a via final` : "nenhum contrato parado", para: ROTA_MODULO.contratos },
     {
       icone: Radar,
-      nome: "Radar do mercado",
+      nome: "Radar Mutualista",
       ok: fontesErro.length === 0,
       detalhe: fontesErro.length
         ? `sem leitura de ${fontesErro.map((f) => f.nome).join(", ")}`
