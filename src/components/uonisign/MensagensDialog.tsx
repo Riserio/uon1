@@ -241,6 +241,7 @@ export default function MensagensDialog({ open, onOpenChange }: { open: boolean;
                       </SelectTrigger>
                       <SelectContent>
                         <SelectItem value="token">Final do link de assinatura</SelectItem>
+                        <SelectItem value="caminho">Caminho completo do link</SelectItem>
                         <SelectItem value="codigo_verificacao">Código de verificação (Trust)</SelectItem>
                       </SelectContent>
                     </Select>
