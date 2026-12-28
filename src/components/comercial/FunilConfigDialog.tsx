@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { ArrowDown, ArrowUp, Plus, X } from "lucide-react";
+import { ArrowDown, ArrowUp, Plus, Trash2, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -22,6 +22,8 @@ interface Props {
   funil: ComercialFunil | null;
   etapas: ComercialEtapa[];
   onSalvo: (funilId: string) => void;
+  /** Abre a exclusão do funil (só para quem pode). */
+  onExcluir?: () => void;
 }
 
 const NENHUM = "__nenhum__";
@@ -32,13 +34,13 @@ const COMPORTAMENTOS: { valor: string; tipo: EtapaTipo; acao: EtapaAcao | null; 
   { valor: "aberta:contato", tipo: "aberta", acao: "contato", rotulo: "Pergunta como foi o contato" },
   { valor: "aberta:reuniao", tipo: "aberta", acao: "reuniao", rotulo: "Marca a reunião" },
   { valor: "aberta:proposta", tipo: "aberta", acao: "proposta", rotulo: "Gera ou lembra a proposta" },
-  { valor: "aberta:aguardando", tipo: "aberta", acao: "aguardando", rotulo: "Lembra o cliente da proposta" },
+  { valor: "aberta:aguardando", tipo: "aberta", acao: "aguardando", rotulo: "Lembra o cliente" },
   { valor: "ganho", tipo: "ganho", acao: null, rotulo: "Fechado (ganho)" },
   { valor: "perdido", tipo: "perdido", acao: null, rotulo: "Cancelado (c/ motivo)" },
 ];
 const comportamento = (e: EtapaForm) => (e.tipo === "aberta" && e.acao ? `aberta:${e.acao}` : e.tipo);
 
-export function FunilConfigDialog({ open, onOpenChange, funil, etapas, onSalvo }: Props) {
+export function FunilConfigDialog({ open, onOpenChange, funil, etapas, onSalvo, onExcluir }: Props) {
   const qc = useQueryClient();
   const [nome, setNome] = useState("");
   const [slug, setSlug] = useState("");
@@ -289,7 +291,12 @@ export function FunilConfigDialog({ open, onOpenChange, funil, etapas, onSalvo }
           </div>
         </div>
 
-        <DialogFooter>
+        <DialogFooter className="gap-2">
+          {funil && onExcluir && (
+            <Button variant="ghost" className="text-destructive hover:text-destructive sm:mr-auto" onClick={onExcluir}>
+              <Trash2 className="h-4 w-4" /> Excluir funil
+            </Button>
+          )}
           <Button variant="outline" onClick={() => onOpenChange(false)}>
             Cancelar
           </Button>

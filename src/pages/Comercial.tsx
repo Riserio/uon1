@@ -19,6 +19,7 @@ import { ParabensDialog } from "@/components/comercial/ParabensDialog";
 import { PassoEtapaDialog } from "@/components/comercial/PassoEtapaDialog";
 import { TarefasDoDia } from "@/components/comercial/TarefasDoDia";
 import { VendedoresTab } from "@/components/comercial/VendedoresTab";
+import { ExcluirFunilDialog } from "@/components/comercial/ExcluirFunilDialog";
 import { FunilConfigDialog } from "@/components/comercial/FunilConfigDialog";
 import { CotacoesTab, type CotacaoComLead } from "@/components/comercial/CotacoesTab";
 import { CotacaoDialog } from "@/components/comercial/CotacaoDialog";
@@ -73,6 +74,7 @@ export default function Comercial() {
   const [cotacaoAberta, setCotacaoAberta] = useState<CotacaoComLead | null>(null);
   const [config, setConfig] = useState<"editar" | "novo" | null>(null);
   const [tabelaPrecos, setTabelaPrecos] = useState(false);
+  const [excluindoFunil, setExcluindoFunil] = useState(false);
   const [importando, setImportando] = useState(false);
 
   const { data: funis = [], isLoading: carregandoFunis } = useQuery({
@@ -608,7 +610,25 @@ export default function Comercial() {
         funil={config === "editar" ? funil : null}
         etapas={config === "editar" ? etapas : []}
         onSalvo={setFunilId}
+        onExcluir={
+          nivel === "admin"
+            ? () => {
+                setConfig(null);
+                setExcluindoFunil(true);
+              }
+            : undefined
+        }
       />
+      {funil && nivel === "admin" && (
+        <ExcluirFunilDialog
+          open={excluindoFunil}
+          onOpenChange={setExcluindoFunil}
+          funil={funil}
+          etapas={etapas}
+          funis={funis}
+          onExcluido={(destino) => setFunilId(destino ?? funis.find((f) => f.id !== funil.id && f.ativo)?.id ?? null)}
+        />
+      )}
     </div>
   );
 }
