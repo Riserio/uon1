@@ -23,10 +23,13 @@ export const VARIAVEIS: Record<string, string> = {
   token: "Final do link de assinatura (botão)",
   codigo_verificacao: "Código de verificação (Uon1 Trust)",
   valor: "Valor total da proposta",
+  associacao: "Nome da associação do cliente",
+  vendedor: "Vendedor responsável",
+  contato: "WhatsApp do vendedor",
 };
 
 // Variável usada no final da URL do botão (quando o template tem botão de link dinâmico)
-export const BOTAO_PADRAO: Partial<Record<TemplateWa, string>> = { convite: "token", lembrete: "token", concluido: "token", proposta: "token", formulario: "token" };
+export const BOTAO_PADRAO: Partial<Record<TemplateWa, string>> = { convite: "token", lembrete: "token", concluido: "token", proposta: "token", formulario: "token", lembrete_proposta: "token" };
 
 export const PARAMETROS_PADRAO: Record<TemplateWa, string[]> = {
   convite: ["nome", "contrato", "numero", "empresa", "prazo"],
@@ -35,7 +38,9 @@ export const PARAMETROS_PADRAO: Record<TemplateWa, string[]> = {
   concluido: ["nome", "contrato", "numero", "codigo_verificacao"],
   aviso: ["nome", "contrato", "numero", "assunto"],
   proposta: ["nome", "contrato", "numero", "empresa", "valor", "prazo"],
-  formulario: ["nome", "contrato", "empresa"],
+  formulario: ["nome", "associacao"],
+  lembrete_proposta: ["nome", "contrato", "numero", "empresa", "valor", "prazo"],
+  lembrete_contato: ["nome", "contrato", "vendedor"],
 };
 
 const esc = (s: string) =>
@@ -91,13 +96,13 @@ export async function configWhatsApp(db: SupabaseClient, cache: CacheMensagens) 
 // ---------------------------------------------------------------------------
 export const TEMPLATES_META = [
   {
-    name: "comercial_formulario",
+    name: "vangard_boas_vindas",
     category: "UTILITY",
     components: [
       {
         type: "BODY",
-        text: "Olá, {{1}}!\n\nPara seguir com a sua contratação, precisamos de alguns dados.\n\n📄 Formulário: {{2}}\n- Enviado por: {{3}}\n\nToque no botão abaixo para preencher.",
-        example: { body_text: [["Ana Souza", "Formulário de contratação Vangard - PPR", "Vangard Gestora"]] },
+        text: "Olá, {{1}}!\n\nBoas-vindas à Vangard! É um prazer ter {{2}} como parceira.\n\nPara conhecermos melhor a associação e preparar os próximos passos do seu atendimento, precisamos que você preencha um formulário.\n\nToque no botão abaixo para começar.",
+        example: { body_text: [["Ana Souza", "Associação Exemplo"]] },
       },
       {
         type: "BUTTONS",
@@ -109,6 +114,17 @@ export const TEMPLATES_META = [
             example: ["https://vangard.uon1.com.br/f/formulario-de-contratacao-vangard"],
           },
         ],
+      },
+    ],
+  },
+  {
+    name: "vangard_lembrete_proposta",
+    category: "UTILITY",
+    components: [
+      {
+        type: "BODY",
+        text: "Olá, {{1}}!\n\nPassando para lembrar da proposta que a Vangard enviou para você.\n\n📄 Proposta\n- Produto: {{2}}\n- Responsável: {{3}}\n\nFicou com alguma dúvida ou quer ajustar algo? Fale com o responsável pela sua proposta.",
+        example: { body_text: [["Ana Souza", "PPR", "Carlos Lima"]] },
       },
     ],
   },

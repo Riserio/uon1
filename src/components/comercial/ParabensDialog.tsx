@@ -55,7 +55,7 @@ export function ParabensDialog({
           </>
         )}
         <DialogTitle className={festa ? "text-2xl" : undefined}>
-          {festa ? `Parabéns${vendedor ? `, ${vendedor.split(" ")[0]}` : ""}!` : "Enviar formulário"}
+          {festa ? `Parabéns${vendedor ? `, ${vendedor.split(" ")[0]}` : ""}!` : "Boas-vindas à Vangard"}
         </DialogTitle>
         <DialogDescription className={festa ? "text-base" : undefined}>
           {festa && "Negócio fechado com "}

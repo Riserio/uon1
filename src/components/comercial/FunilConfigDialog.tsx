@@ -32,6 +32,7 @@ const COMPORTAMENTOS: { valor: string; tipo: EtapaTipo; acao: EtapaAcao | null; 
   { valor: "aberta:contato", tipo: "aberta", acao: "contato", rotulo: "Pergunta como foi o contato" },
   { valor: "aberta:reuniao", tipo: "aberta", acao: "reuniao", rotulo: "Marca a reunião" },
   { valor: "aberta:proposta", tipo: "aberta", acao: "proposta", rotulo: "Gera ou lembra a proposta" },
+  { valor: "aberta:aguardando", tipo: "aberta", acao: "aguardando", rotulo: "Lembra o cliente da proposta" },
   { valor: "ganho", tipo: "ganho", acao: null, rotulo: "Fechado (ganho)" },
   { valor: "perdido", tipo: "perdido", acao: null, rotulo: "Cancelado (c/ motivo)" },
 ];
@@ -205,7 +206,7 @@ export function FunilConfigDialog({ open, onOpenChange, funil, etapas, onSalvo }
           </div>
 
           <div className="space-y-2">
-            <Label>Formulário enviado ao fechar</Label>
+            <Label>Formulário das boas-vindas</Label>
             <Select value={formularioId} onValueChange={setFormularioId}>
               <SelectTrigger>
                 <SelectValue />
@@ -219,7 +220,7 @@ export function FunilConfigDialog({ open, onOpenChange, funil, etapas, onSalvo }
                 ))}
               </SelectContent>
             </Select>
-            <p className="text-xs text-muted-foreground">Vem selecionado quando um negócio fecha. Dá para trocar em cada envio.</p>
+            <p className="text-xs text-muted-foreground">Enviado ao cliente quando o negócio fecha. Dá para trocar em cada envio.</p>
           </div>
 
           <div className="space-y-2">

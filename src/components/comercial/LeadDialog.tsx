@@ -24,6 +24,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { ComentariosPanel } from "./ComentariosPanel";
+import { LembreteClienteResumo } from "./LembreteCliente";
 import { CotacaoDialog } from "./CotacaoDialog";
 import { useNomesUsuarios } from "./useNomesUsuarios";
 import { STATUS_COTACAO, type ComercialCotacao, type ComercialEtapa, type ComercialFunil, type ComercialLead, type ComercialVendedor } from "./types";
@@ -43,6 +44,7 @@ interface Props {
   onPasso: (lead: ComercialLead, etapa: ComercialEtapa) => void;
   onGanho: (lead: ComercialLead) => void;
   onEnviarFormulario: (lead: ComercialLead) => void;
+  onPropostaEnviada: (leadId: string) => void;
   /** Usuário que só cria para si (Vendedor/Líder): o lead novo fica com ele. */
   vendedorFixoId?: string | null;
   /** Pode alterar este lead (dono, ou gerente da equipe, ou admin). Sem isso: leitura + comentário. */
@@ -79,6 +81,7 @@ export function LeadDialog({
   onPasso,
   onGanho,
   onEnviarFormulario,
+  onPropostaEnviada,
   vendedorFixoId,
   podeEditar,
   gestor,
@@ -432,7 +435,7 @@ export function LeadDialog({
             </div>
           )}
 
-          {lead && ((passos?.length ?? 0) > 0 || (podeEditar && (etapaAtual?.acao === "contato" || etapaAtual?.acao === "reuniao" || etapaAtual?.tipo === "ganho"))) && (
+          {lead && ((passos?.length ?? 0) > 0 || (podeEditar && (etapaAtual?.acao === "contato" || etapaAtual?.acao === "reuniao" || etapaAtual?.acao === "aguardando" || etapaAtual?.tipo === "ganho"))) && (
             <div className="rounded-xl border p-3 space-y-2">
               <div className="flex items-center justify-between gap-2">
                 <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground flex items-center gap-1.5">
@@ -459,10 +462,20 @@ export function LeadDialog({
                       onEnviarFormulario(lead);
                     }}
                   >
-                    Enviar formulário
+                    Enviar boas-vindas
                   </Button>
                 )}
               </div>
+              {etapaAtual?.acao === "aguardando" && (
+                <LembreteClienteResumo
+                  lead={lead}
+                  podeEditar={podeEditar}
+                  onConfigurar={() => {
+                    onOpenChange(false);
+                    onPasso(lead, etapaAtual);
+                  }}
+                />
+              )}
               {(passos ?? []).map((p) => {
                 const r = resumoPasso(p);
                 return (
@@ -556,6 +569,10 @@ export function LeadDialog({
           produtos={funil.produtos}
           produtoSugerido={lead.produto}
           cotacao={cotacaoAberta?.cotacao ?? null}
+          onPropostaEnviada={(id) => {
+            onOpenChange(false);
+            onPropostaEnviada(id);
+          }}
           podeEditar={podeEditarVendedor(cotacaoAberta?.cotacao?.vendedor_id ?? lead.vendedor_id)}
           gestor={gestor}
         />

@@ -37,6 +37,7 @@ import {
   layoutEmail,
   linkAssinatura,
   linkFormulario,
+  motivoWhatsApp,
   linkProposta,
   paraBase64,
   sha256Hex,
@@ -1424,9 +1425,59 @@ async function acaoPropEnviar(c: Ctx, body: Row) {
   return json({ ok: true, whatsapp: whatsappOk, link });
 }
 
-/** Negócio fechado: envia ao cliente o link de um formulário publicado, por e-mail e/ou WhatsApp. */
+/** Nome, associação e vendedor do lead, para as mensagens do Comercial ao cliente. */
+async function valoresDoLead(c: Ctx, lead: Row): Promise<Valores> {
+  const { data: vend } = lead.vendedor_id
+    ? await c.db.from("comercial_vendedores").select("nome, whatsapp").eq("id", lead.vendedor_id).maybeSingle()
+    : { data: null };
+  const d = soDigitos(vend?.whatsapp).replace(/^55(?=\d{11}$)/, "");
+  return {
+    nome: lead.nome,
+    associacao: lead.associacao || "a sua associação",
+    contrato: lead.produto || "gestão da associação",
+    empresa: "Vangard Gestora",
+    vendedor: vend?.nome || "a nossa equipe",
+    contato: d.length === 11 ? ` pelo WhatsApp (${d.slice(0, 2)}) ${d.slice(2, 7)}-${d.slice(7)}` : "",
+  };
+}
+
+/** Envia pelos canais pedidos e devolve o que cada um respondeu. */
+async function enviarAoCliente(
+  c: Ctx,
+  tipo: TemplateWa,
+  v: Valores,
+  para: { email: string | null; telefone: string | null; remetente: string },
+  padrao: { assunto: string; titulo: string; paragrafos: string[]; botao?: { texto: string; url: string } },
+) {
+  let emailOk: boolean | null = null;
+  let whatsappOk: boolean | null = null;
+  let erroWhatsapp: string | null = null;
+  if (para.email) {
+    const m = await emailDe(c, tipo, v, { assunto: padrao.assunto, html: layoutEmail(padrao) }, padrao.botao);
+    const r = await enviarEmail({
+      from: await remetente(c, para.remetente),
+      para: para.email,
+      assunto: m.assunto,
+      html: m.html,
+      registro: { origem: tipo, enviado_por: para.remetente },
+    });
+    emailOk = r.ok;
+  }
+  if (para.telefone) {
+    const r = await waDe(c, para.telefone, tipo, v);
+    whatsappOk = r.ok;
+    if (!r.ok) {
+      console.error(`[comercial] WhatsApp ${tipo}:`, r.erro);
+      erroWhatsapp = motivoWhatsApp(r.erro);
+    }
+  }
+  const canais = [...(emailOk ? ["email"] : []), ...(whatsappOk ? ["whatsapp"] : [])];
+  return { emailOk, whatsappOk, erroWhatsapp, canais };
+}
+
+/** Negócio fechado: boas-vindas ao cliente com o link de um formulário publicado. */
 async function acaoFormEnviar(c: Ctx, body: Row) {
-  const { data: lead } = await c.db.from("comercial_leads").select("id, nome, etapa_id, vendedor_id").eq("id", String(body.lead_id ?? "")).maybeSingle();
+  const { data: lead } = await c.db.from("comercial_leads").select("*").eq("id", String(body.lead_id ?? "")).maybeSingle();
   if (!lead) throw new Erro(404, "Lead não encontrado");
   const { data: pode } = await c.db.rpc("comercial_pode_editar", { _viewer: c.uid, _vendedor_id: lead.vendedor_id });
   if (!pode) throw new Erro(403, "Você não pode enviar mensagens para este lead");
@@ -1441,41 +1492,165 @@ async function acaoFormEnviar(c: Ctx, body: Row) {
   if (whatsapp && telefone.length !== 11) throw new Erro(422, "Celular com WhatsApp deve ter 11 dígitos (DDD + número)");
 
   const link = linkFormulario(form.slug);
-  const v: Valores = { nome: lead.nome, contrato: form.titulo, empresa: "Vangard Gestora", link, token: form.slug };
-  let emailOk: boolean | null = null;
-  let whatsappOk: boolean | null = null;
-  if (email) {
-    const r = await enviarEmail({
-      from: await remetente(c, c.uid!),
-      para: email,
-      assunto: `${form.titulo} — Vangard Gestora`,
-      html: layoutEmail({
-        titulo: "Falta pouco para concluir a sua contratação",
-        paragrafos: [
-          `Olá, ${esc(String(lead.nome))}.`,
-          `Para seguir, precisamos que você preencha o formulário <strong>${esc(form.titulo)}</strong>.`,
-        ],
-        botao: { texto: "Preencher formulário", url: link },
-        rodape: "Mensagem automática da Vangard Gestora. Não responda este e-mail.",
-      }),
-      registro: { origem: "formulario", enviado_por: c.uid },
-    });
-    emailOk = r.ok;
-  }
-  if (whatsapp) whatsappOk = (await waDe(c, telefone, "formulario", v)).ok;
-
-  const canais = [...(emailOk ? ["email"] : []), ...(whatsappOk ? ["whatsapp"] : [])];
-  if (canais.length) {
+  const v: Valores = { ...(await valoresDoLead(c, lead)), link, token: form.slug };
+  const r = await enviarAoCliente(c, "formulario", v, { email: email || null, telefone: whatsapp ? telefone : null, remetente: c.uid! }, {
+    assunto: "Boas-vindas à Vangard! Queremos conhecer melhor a sua associação",
+    titulo: "Boas-vindas à Vangard",
+    paragrafos: [
+      `Olá, ${esc(String(v.nome))}. É um prazer ter ${esc(String(v.associacao))} como parceira.`,
+      "Para conhecermos melhor a associação e preparar os próximos passos, pedimos que você preencha o formulário abaixo.",
+    ],
+    botao: { texto: "Preencher formulário", url: link },
+  });
+  if (r.canais.length) {
     await c.db.from("comercial_lead_passos").insert({
       lead_id: lead.id,
       etapa_de: lead.etapa_id,
       etapa_para: lead.etapa_id,
       tipo: "formulario",
-      dados: { formulario: form.titulo, slug: form.slug, canais, email: emailOk ? email : undefined },
+      dados: { formulario: form.titulo, slug: form.slug, canais: r.canais, email: r.emailOk ? email : undefined },
       user_id: c.uid,
     });
   }
-  return json({ ok: canais.length > 0, email: emailOk, whatsapp: whatsappOk, link });
+  return json({ ok: r.canais.length > 0, email: r.emailOk, whatsapp: r.whatsappOk, erro_whatsapp: r.erroWhatsapp, link });
+}
+
+// ---------------------------------------------------------------------------
+// Lembrete automático ao cliente enquanto a proposta espera resposta
+// ---------------------------------------------------------------------------
+const LEMBRETE_MAX_FALHAS = 3;
+const hojeBR = (maisDias = 0) => new Date(Date.now() + maisDias * DIA).toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
+
+async function avisarSobreLembrete(c: Ctx, lead: Row, r: Row, titulo: string, texto: string | null) {
+  const { data: dono } = await c.db.rpc("comercial_dono", { _vendedor_id: lead.vendedor_id });
+  await c.db.from("comercial_notificacoes").insert({
+    user_id: dono ?? r.criado_por,
+    // sem o prefixo "lembrete_": a rotina das 8h apaga esses avisos quando não lidos
+    tipo: "aviso_lembrete_cliente",
+    entidade: "lead",
+    entidade_id: lead.id,
+    titulo,
+    texto,
+  });
+}
+
+/** Envia um lembrete. `encerrado`: a proposta não espera mais resposta. */
+async function lembrarCliente(c: Ctx, r: Row, lead: Row): Promise<{ ok: boolean; erro: string | null; encerrado?: string }> {
+  const agora = new Date().toISOString();
+  const gravar = (patch: Row) => c.db.from("comercial_lembretes_cliente").update({ ...patch, updated_at: agora }).eq("lead_id", lead.id);
+
+  const { data: q } = await c.db
+    .from("comercial_cotacoes")
+    .select("*")
+    .eq("lead_id", lead.id)
+    .not("proposta_token", "is", null)
+    .is("arquivado_em", null)
+    .order("proposta_enviada_em", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (q) {
+    const vencida = q.validade_ate && new Date(q.validade_ate).getTime() < Date.now();
+    const motivo = q.status !== "enviada" || q.aceite_em ? "A proposta já foi respondida ou cancelada" : vencida ? "A proposta venceu" : null;
+    if (motivo) {
+      await gravar({ ativo: false, encerrado_motivo: motivo });
+      await avisarSobreLembrete(c, lead, r, `Lembretes ao cliente encerrados: ${lead.nome}`, `${motivo}.`);
+      return { ok: false, erro: null, encerrado: motivo };
+    }
+  }
+
+  const base = await valoresDoLead(c, lead);
+  const para = {
+    email: r.canais.includes("email") ? r.email : null,
+    telefone: r.canais.includes("whatsapp") ? r.telefone : null,
+    remetente: r.criado_por,
+  };
+  let e: Awaited<ReturnType<typeof enviarAoCliente>>;
+  if (q) {
+    const { t } = await contextoProposta(c, q);
+    const v: Valores = { ...base, ...valoresProposta(q, lead, t) };
+    e = await enviarAoCliente(c, "lembrete_proposta", v, para, {
+      assunto: `Lembrete: sua proposta ${v.numero} está disponível`,
+      titulo: "Sua proposta continua disponível",
+      paragrafos: [`Olá, ${esc(String(v.nome))}. A proposta nº ${esc(String(v.numero))}, de ${esc(String(v.valor))}, vale até <strong>${esc(String(v.prazo))}</strong>.`],
+      botao: { texto: "Ver proposta", url: String(v.link) },
+    });
+  } else {
+    e = await enviarAoCliente(c, "lembrete_contato", base, para, {
+      assunto: "Sobre a proposta da Vangard",
+      titulo: "Conseguiu avaliar a nossa proposta?",
+      paragrafos: [`Olá, ${esc(String(base.nome))}. Passando para lembrar da nossa proposta. Fale com ${esc(String(base.vendedor))}${esc(String(base.contato))}.`],
+    });
+  }
+
+  const erros = [e.emailOk === false ? "e-mail não enviado" : null, e.whatsappOk === false ? `WhatsApp: ${e.erroWhatsapp}` : null].filter(Boolean);
+  const erro = erros.length ? erros.join("; ") : null;
+  if (!e.canais.length) {
+    const falhas = (r.falhas ?? 0) + 1;
+    const parou = falhas >= LEMBRETE_MAX_FALHAS;
+    await gravar({ falhas, ultimo_erro: erro, ...(parou ? { ativo: false, encerrado_motivo: "3 falhas seguidas no envio" } : {}) });
+    await avisarSobreLembrete(c, lead, r, `Lembrete ao cliente não enviado: ${lead.nome}`, `${erro}${parou ? ". Os lembretes foram desligados." : ""}`);
+    return { ok: false, erro };
+  }
+  const enviados = (r.enviados ?? 0) + 1;
+  const fim = enviados >= r.max_envios;
+  await gravar({ enviados, falhas: 0, ultimo_em: agora, ultimo_erro: erro, ...(fim ? { ativo: false, encerrado_motivo: "Todos os lembretes foram enviados" } : {}) });
+  await c.db.from("comercial_lead_passos").insert({
+    lead_id: lead.id,
+    etapa_de: lead.etapa_id,
+    etapa_para: lead.etapa_id,
+    tipo: "lembrete_cliente",
+    dados: { canais: e.canais, envio: enviados, max_envios: r.max_envios },
+    user_id: c.uid ?? r.criado_por,
+  });
+  if (fim && !c.uid) await avisarSobreLembrete(c, lead, r, `Último lembrete enviado: ${lead.nome}`, "O cliente ainda não respondeu à proposta.");
+  return { ok: true, erro };
+}
+
+/** Rotina diária (cron). Só em horário comercial, mesmo que alguém chame fora dele. */
+async function acaoComercialLembretes(c: Ctx) {
+  const partes = new Intl.DateTimeFormat("en-US", { timeZone: "America/Sao_Paulo", weekday: "short", hour: "2-digit", hourCycle: "h23" }).formatToParts(new Date());
+  const parte = (t: string) => partes.find((p) => p.type === t)?.value ?? "";
+  const hora = Number(parte("hour"));
+  if (["Sat", "Sun"].includes(parte("weekday")) || hora < 8 || hora >= 19) return json({ ok: true, fora_do_horario: true });
+
+  const { data: devidos } = await c.db.from("comercial_lembretes_cliente").select("*").eq("ativo", true).lte("proximo_em", hojeBR()).order("proximo_em").limit(100);
+  const resumo = { enviados: 0, falhas: 0, encerrados: 0 };
+  for (const r of devidos ?? []) {
+    // reserva antes de enviar: duas execuções juntas não mandam duas vezes
+    const { data: meu } = await c.db
+      .from("comercial_lembretes_cliente")
+      .update({ proximo_em: hojeBR(r.cada_dias) })
+      .eq("lead_id", r.lead_id)
+      .eq("ativo", true)
+      .eq("proximo_em", r.proximo_em)
+      .select("lead_id");
+    if (!meu?.length) continue;
+    const { data: lead } = await c.db.from("comercial_leads").select("*").eq("id", r.lead_id).maybeSingle();
+    if (!lead || lead.arquivado_em) continue;
+    try {
+      const x = await lembrarCliente(c, r, lead);
+      if (x.encerrado) resumo.encerrados++;
+      else if (x.ok) resumo.enviados++;
+      else resumo.falhas++;
+    } catch (e) {
+      console.error("[comercial_lembretes]", r.lead_id, e);
+      resumo.falhas++;
+    }
+  }
+  return json({ ok: true, ...resumo });
+}
+
+/** "Enviar agora" no lead: adianta o próximo lembrete. */
+async function acaoLembreteAgora(c: Ctx, body: Row) {
+  const { data: lead } = await c.db.from("comercial_leads").select("*").eq("id", String(body.lead_id ?? "")).maybeSingle();
+  if (!lead) throw new Erro(404, "Lead não encontrado");
+  const { data: pode } = await c.db.rpc("comercial_pode_editar", { _viewer: c.uid, _vendedor_id: lead.vendedor_id });
+  if (!pode) throw new Erro(403, "Você não pode enviar mensagens para este lead");
+  const { data: r } = await c.db.from("comercial_lembretes_cliente").select("*").eq("lead_id", lead.id).eq("ativo", true).maybeSingle();
+  if (!r) throw new Erro(409, "O lembrete deste lead está desligado");
+  if (r.ultimo_em && Date.now() - new Date(r.ultimo_em).getTime() < 60 * 60 * 1000) throw new Erro(429, "O cliente recebeu um lembrete há menos de 1 hora");
+  await c.db.from("comercial_lembretes_cliente").update({ proximo_em: hojeBR(r.cada_dias) }).eq("lead_id", lead.id);
+  return json(await lembrarCliente(c, r, lead));
 }
 
 async function propostaPorToken(c: Ctx, token: string): Promise<Row> {
@@ -1777,6 +1952,7 @@ const INTERNAS: Record<string, (c: Ctx, b: Row) => Promise<Response>> = {
   wa_criar_padrao: acaoWaCriarPadrao,
   prop_enviar: acaoPropEnviar,
   form_enviar: acaoFormEnviar,
+  lembrete_agora: acaoLembreteAgora,
 };
 
 serve(async (req) => {
@@ -1790,6 +1966,7 @@ serve(async (req) => {
     const c: Ctx = { db, req, ip: ipDe(req), ua: req.headers.get("user-agent")?.slice(0, 500) ?? null, uid: null, msg: novoCache() };
 
     if (acao === "processar") return await acaoProcessar(c);
+    if (acao === "comercial_lembretes") return await acaoComercialLembretes(c);
     if (PUBLICAS[acao]) return await PUBLICAS[acao](c, body);
 
     const fn = INTERNAS[acao];

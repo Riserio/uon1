@@ -51,6 +51,17 @@ ${opts.htmlLivre ? "" : `<h1 style="margin:0 0 14px;font-size:19px;color:#111827
 </table></td></tr></table></body></html>`;
 }
 
+/** Motivo da falha do WhatsApp em português, para mostrar a quem enviou. */
+export function motivoWhatsApp(erro?: string): string {
+  const e = erro ?? "";
+  if (/132001|132015|132016/.test(e)) return "o modelo de mensagem ainda não foi aprovado pela Meta";
+  if (/13200[05]|132012|132018/.test(e)) return "o modelo de mensagem na Meta está diferente do esperado";
+  if (/131026/.test(e)) return "o número não recebe WhatsApp";
+  if (/131049|131048|130429/.test(e)) return "a Meta limitou os envios; tente mais tarde";
+  if (/Celular inválido|não configurado/.test(e)) return e;
+  return "a Meta recusou o envio";
+}
+
 /** Grava o envio em email_historico (painel de e-mails). Nunca derruba o envio. */
 // deno-lint-ignore no-explicit-any
 let dbHistorico: any = null;
@@ -127,7 +138,7 @@ async function despacharEmail(opts: OpcoesEmail): Promise<{ ok: boolean; erro?: 
 // Fora da janela de 24h a Meta só aceita template aprovado — os nomes podem ser
 // trocados por secrets sem mudar código.
 // ---------------------------------------------------------------------------
-export type TemplateWa = "convite" | "codigo" | "lembrete" | "concluido" | "aviso" | "proposta" | "formulario";
+export type TemplateWa = "convite" | "codigo" | "lembrete" | "concluido" | "aviso" | "proposta" | "formulario" | "lembrete_proposta" | "lembrete_contato";
 const TEMPLATE_PADRAO: Record<TemplateWa, string> = {
   convite: "uonisign_convite",
   codigo: "uonisign_codigo",
@@ -135,7 +146,10 @@ const TEMPLATE_PADRAO: Record<TemplateWa, string> = {
   concluido: "uonisign_concluido",
   aviso: "uonisign_aviso",
   proposta: "uonisign_proposta",
-  formulario: "comercial_formulario",
+  formulario: "vangard_boas_vindas",
+  // o modelo da proposta (já aprovado) traz valor, validade e o botão: serve de lembrete
+  lembrete_proposta: "uonisign_proposta",
+  lembrete_contato: "vangard_lembrete_proposta",
 };
 
 export function telefoneWhatsApp(t?: string | null): string | null {

@@ -33,7 +33,7 @@ interface Props {
   emailSugerido: string;
 }
 
-/** Envia ao cliente o link de um formulário publicado, por WhatsApp e e-mail. */
+/** Boas-vindas ao cliente com o link de um formulário publicado, por WhatsApp e e-mail. */
 export function EnviarFormulario({ lead, formularioPadrao, emailSugerido }: Props) {
   const qc = useQueryClient();
   const { data: formularios = [] } = useFormulariosPublicados(true);
@@ -42,7 +42,7 @@ export function EnviarFormulario({ lead, formularioPadrao, emailSugerido }: Prop
   const [porEmail, setPorEmail] = useState(true);
   const [email, setEmail] = useState(emailSugerido);
   const [celular, setCelular] = useState("");
-  const [resultado, setResultado] = useState<{ email: boolean | null; whatsapp: boolean | null } | null>(null);
+  const [resultado, setResultado] = useState<{ email: boolean | null; whatsapp: boolean | null; erro_whatsapp?: string | null } | null>(null);
 
   useEffect(() => {
     const d = soDigitos(lead.whatsapp ?? "");
@@ -69,19 +69,21 @@ export function EnviarFormulario({ lead, formularioPadrao, emailSugerido }: Prop
     onSuccess: (r) => {
       setResultado(r);
       qc.invalidateQueries({ queryKey: ["comercial_lead_passos", lead.id] });
-      if (r.ok) toast.success("Formulário enviado ao cliente");
-      else toast.error("O formulário não foi entregue");
+      if (r.ok) toast.success("Boas-vindas enviadas ao cliente");
+      else toast.error("As boas-vindas não foram enviadas");
     },
     onError: (e: Error) => toast.error(e.message),
   });
 
   const manual = linkWhatsapp(celular);
-  const texto = `Olá, ${lead.nome}! Para seguir com a sua contratação, preencha este formulário: ${link}`;
+  const texto = `Olá, ${lead.nome}! Boas-vindas à Vangard! Para conhecermos melhor a associação, preencha este formulário: ${link}`;
 
   return (
     <div className="rounded-xl border p-4 space-y-4 text-left">
       <div className="space-y-2">
-        <Label>Formulário para o cliente</Label>
+        <p className="text-sm font-semibold">Boas-vindas ao cliente</p>
+        <p className="text-xs text-muted-foreground">Mensagem de boas-vindas à Vangard com um formulário para conhecermos melhor a associação.</p>
+        <Label>Formulário</Label>
         <Select value={escolhido?.id ?? ""} onValueChange={(v) => { setFormularioId(v); setResultado(null); }}>
           <SelectTrigger className="[&>span]:truncate">
             <SelectValue placeholder="Escolha o formulário" />
@@ -113,7 +115,7 @@ export function EnviarFormulario({ lead, formularioPadrao, emailSugerido }: Prop
       {resultado && (
         <div className="space-y-1 text-sm" aria-live="polite">
           {resultado.email !== null && <Entrega ok={resultado.email} canal="E-mail" />}
-          {resultado.whatsapp !== null && <Entrega ok={resultado.whatsapp} canal="WhatsApp" />}
+          {resultado.whatsapp !== null && <Entrega ok={resultado.whatsapp} canal="WhatsApp" motivo={resultado.erro_whatsapp} />}
           {resultado.whatsapp === false && manual && (
             <Button asChild size="sm" variant="outline">
               <a href={`${manual}?text=${encodeURIComponent(texto)}`} target="_blank" rel="noopener noreferrer">
@@ -129,16 +131,16 @@ export function EnviarFormulario({ lead, formularioPadrao, emailSugerido }: Prop
           <Copy /> Copiar link
         </Button>
         <Button size="sm" disabled={!escolhido || enviar.isPending} onClick={() => enviar.mutate()}>
-          {enviar.isPending ? <Loader2 className="animate-spin" /> : <Send />} {resultado ? "Enviar de novo" : "Enviar formulário"}
+          {enviar.isPending ? <Loader2 className="animate-spin" /> : <Send />} {resultado ? "Enviar de novo" : "Enviar boas-vindas"}
         </Button>
       </div>
     </div>
   );
 }
 
-const Entrega = ({ ok, canal }: { ok: boolean; canal: string }) => (
+const Entrega = ({ ok, canal, motivo }: { ok: boolean; canal: string; motivo?: string | null }) => (
   <p className={ok ? "flex items-center gap-1.5 text-green-700" : "text-destructive"}>
     {ok ? <CheckCircle2 className="h-4 w-4" /> : null}
-    {ok ? `${canal} enviado` : `${canal} não foi entregue`}
+    {ok ? `${canal} enviado` : `${canal} não enviado${motivo ? `: ${motivo}` : ""}`}
   </p>
 );

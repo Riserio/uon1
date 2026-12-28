@@ -17,7 +17,9 @@ const TIPOS: { id: string; nome: string; quando: string }[] = [
   { id: "concluido", nome: "Contrato assinado", quando: "cópia final depois que todos assinam" },
   { id: "aviso", nome: "Aviso", quando: "cancelado, recusado ou expirado" },
   { id: "proposta", nome: "Proposta comercial", quando: "quando o vendedor envia a cotação para o cliente aceitar" },
-  { id: "formulario", nome: "Formulário do Comercial", quando: "quando o negócio fecha e o vendedor envia o formulário ao cliente" },
+  { id: "formulario", nome: "Boas-vindas com formulário", quando: "quando o negócio fecha no Comercial" },
+  { id: "lembrete_proposta", nome: "Lembrete de proposta", quando: "proposta enviada pelo sistema e ainda sem resposta" },
+  { id: "lembrete_contato", nome: "Lembrete de proposta sem link", quando: "proposta enviada por fora do sistema" },
 ];
 
 const VARIAVEIS: Record<string, string> = {
@@ -34,6 +36,8 @@ const VARIAVEIS: Record<string, string> = {
   empresa: "Empresa (Contratada)",
   token: "Final do link de assinatura",
   valor: "Valor total (proposta)",
+  associacao: "Associação do cliente",
+  vendedor: "Vendedor responsável",
 };
 
 const PADRAO: Required<ConfigWhatsApp> = {
@@ -45,7 +49,9 @@ const PADRAO: Required<ConfigWhatsApp> = {
     concluido: { template: "uonisign_concluido", parametros: ["nome", "contrato", "numero", "codigo_verificacao"], botao: "token" },
     aviso: { template: "uonisign_aviso", parametros: ["nome", "contrato", "numero", "assunto"], botao: null },
     proposta: { template: "uonisign_proposta", parametros: ["nome", "contrato", "numero", "empresa", "valor", "prazo"], botao: "token" },
-    formulario: { template: "comercial_formulario", parametros: ["nome", "contrato", "empresa"], botao: "token" },
+    formulario: { template: "vangard_boas_vindas", parametros: ["nome", "associacao"], botao: "token" },
+    lembrete_proposta: { template: "uonisign_proposta", parametros: ["nome", "contrato", "numero", "empresa", "valor", "prazo"], botao: "token" },
+    lembrete_contato: { template: "vangard_lembrete_proposta", parametros: ["nome", "contrato", "vendedor"], botao: null },
   },
 };
 
