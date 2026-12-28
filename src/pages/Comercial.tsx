@@ -14,6 +14,9 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ComercialKanban } from "@/components/comercial/ComercialKanban";
 import { ImportarLeadsDialog } from "@/components/comercial/ImportarLeadsDialog";
 import { LeadDialog } from "@/components/comercial/LeadDialog";
+import { ParabensDialog } from "@/components/comercial/ParabensDialog";
+import { PassoEtapaDialog } from "@/components/comercial/PassoEtapaDialog";
+import { TarefasDoDia } from "@/components/comercial/TarefasDoDia";
 import { VendedoresTab } from "@/components/comercial/VendedoresTab";
 import { FunilConfigDialog } from "@/components/comercial/FunilConfigDialog";
 import { CotacoesTab, type CotacaoComLead } from "@/components/comercial/CotacoesTab";
@@ -61,7 +64,11 @@ export default function Comercial() {
   const [filtroProduto, setFiltroProduto] = useState(TODOS);
   const [verArquivados, setVerArquivados] = useState(false);
   const [aba, setAba] = useState<string | null>(null);
-  const [leadAberto, setLeadAberto] = useState<{ lead: ComercialLead | null; etapaId?: string } | null>(null);
+  const [leadAberto, setLeadAberto] = useState<{ lead: ComercialLead | null } | null>(null);
+  const [passo, setPasso] = useState<{ lead: ComercialLead; etapa: ComercialEtapa } | null>(null);
+  const [ganho, setGanho] = useState<{ lead: ComercialLead; festa: boolean } | null>(null);
+  /** Lead cuja proposta será gerada agora (continua o rascunho, se houver). */
+  const [propostaDe, setPropostaDe] = useState<{ lead: ComercialLead; rascunho: CotacaoComLead | null } | null>(null);
   const [cotacaoAberta, setCotacaoAberta] = useState<CotacaoComLead | null>(null);
   const [config, setConfig] = useState<"editar" | "novo" | null>(null);
   const [tabelaPrecos, setTabelaPrecos] = useState(false);
@@ -120,7 +127,7 @@ export default function Comercial() {
 
   // Atualiza a cada minuto e ao voltar para a aba — pega os leads que chegam pelo QR
   // sem manter canal realtime aberto.
-  const { data: leads = [] } = useQuery({
+  const { data: leads = [], isSuccess: leadsCarregados } = useQuery({
     queryKey: ["comercial_leads", funilId],
     enabled: !!funilId,
     refetchInterval: 60_000,
@@ -149,6 +156,23 @@ export default function Comercial() {
         .limit(5000);
       if (error) throw error;
       return data as CotacaoComLead[];
+    },
+  });
+
+  // Funil aberto sem nenhum lead: aponta onde eles estão (a tela lembra o último funil escolhido).
+  const { data: outroFunil } = useQuery({
+    queryKey: ["comercial_funil_com_leads", funilId],
+    enabled: leadsCarregados && leads.length === 0 && funis.length > 1,
+    queryFn: async () => {
+      const contagens = await Promise.all(
+        funis
+          .filter((f) => f.id !== funilId && f.ativo)
+          .map(async (f) => {
+            const { count } = await (supabase as any).from("comercial_leads").select("id", { count: "exact", head: true }).eq("funil_id", f.id);
+            return { id: f.id, nome: f.nome, total: (count ?? 0) as number };
+          }),
+      );
+      return contagens.sort((a, b) => b.total - a.total).find((c) => c.total > 0) ?? null;
     },
   });
 
@@ -418,12 +442,25 @@ export default function Comercial() {
 
           {verFunil && (
             <TabsContent value="funil" className="space-y-4">
+              {leads.length === 0 && outroFunil && (
+                <div className="rounded-xl border bg-muted/30 px-4 py-2.5 text-sm flex flex-wrap items-center justify-between gap-2">
+                  <span>
+                    Este funil ainda não tem leads. Em <b>{outroFunil.nome}</b> há {outroFunil.total}.
+                  </span>
+                  <Button size="sm" variant="outline" onClick={() => setFunilId(outroFunil.id)}>
+                    Abrir {outroFunil.nome}
+                  </Button>
+                </div>
+              )}
+              <TarefasDoDia leads={filtrados} etapas={etapas} onAbrir={(lead) => setLeadAberto({ lead })} />
               <ComercialKanban
                 funilId={funil.id}
                 etapas={etapas}
                 leads={filtrados}
                 vendedores={vendedores}
-                onAbrir={(lead, etapaId) => setLeadAberto({ lead, etapaId })}
+                onAbrir={(lead) => setLeadAberto({ lead })}
+                onPasso={(lead, etapa) => setPasso({ lead, etapa })}
+                onGanho={(lead) => setGanho({ lead, festa: true })}
                 podeMover={podeEditarLead}
               />
             </TabsContent>
@@ -477,7 +514,9 @@ export default function Comercial() {
           etapas={etapas}
           vendedores={vendedores}
           lead={leadAberto?.lead ?? null}
-          etapaInicialId={leadAberto?.etapaId ?? null}
+          onPasso={(lead, etapa) => setPasso({ lead, etapa })}
+          onGanho={(lead) => setGanho({ lead, festa: true })}
+          onEnviarFormulario={(lead) => setGanho({ lead, festa: false })}
           vendedorFixoId={gestor ? null : meuVendedor?.id ?? null}
           podeEditar={podeEditarLead(leadAberto?.lead ?? null)}
           gestor={gestor}
@@ -496,6 +535,37 @@ export default function Comercial() {
           vendedores={vendedores}
           leads={leads}
           vendedoresPermitidos={nivel === "admin" ? null : vendedoresEditaveis}
+        />
+      )}
+
+      <PassoEtapaDialog
+        passo={passo}
+        onFechar={() => setPasso(null)}
+        produtos={funil?.produtos ?? []}
+        onGerarProposta={(lead) =>
+          setPropostaDe({ lead, rascunho: cotacoes.find((c) => c.lead_id === lead.id && c.status === "rascunho" && !c.arquivado_em) ?? null })
+        }
+      />
+      <ParabensDialog
+        lead={ganho?.lead ?? null}
+        festa={ganho?.festa ?? false}
+        vendedor={(ganho?.lead.vendedor_id && nomeVendedor.get(ganho.lead.vendedor_id)) || null}
+        formularioPadrao={funil?.formulario_id ?? null}
+        emailSugerido={cotacoes.find((c) => c.lead_id === ganho?.lead.id && c.cliente_email)?.cliente_email ?? ""}
+        onFechar={() => setGanho(null)}
+      />
+
+      {propostaDe && (
+        <CotacaoDialog
+          open
+          onOpenChange={(o) => !o && setPropostaDe(null)}
+          leadId={propostaDe.lead.id}
+          leadNome={propostaDe.lead.nome}
+          produtos={funil?.produtos ?? []}
+          produtoSugerido={propostaDe.lead.produto}
+          cotacao={propostaDe.rascunho}
+          podeEditar={podeEditarVendedor(propostaDe.lead.vendedor_id)}
+          gestor={gestor}
         />
       )}
 

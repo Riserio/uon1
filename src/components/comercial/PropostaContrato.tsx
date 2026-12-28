@@ -117,7 +117,7 @@ export const PropostaContrato = forwardRef<PropostaContratoRef, Props>(function 
   }, [podeAgir, podeEnviar, ocupado, modo]);
 
   const validarContato = () => {
-    if (!emailValido(email)) return "Informe um e-mail válido do cliente";
+    if (email.trim() ? !emailValido(email) : !whatsapp) return email.trim() ? "E-mail do cliente inválido" : "Informe o e-mail do cliente ou ligue o envio por WhatsApp";
     if (whatsapp && soDigitos(celular).length !== 11) return "Para enviar por WhatsApp, informe o celular com DDD + 9 dígitos";
     return null;
   };
@@ -248,7 +248,7 @@ export const PropostaContrato = forwardRef<PropostaContratoRef, Props>(function 
 
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="space-y-1.5">
-              <Label htmlFor="prop-email">E-mail do cliente</Label>
+              <Label htmlFor="prop-email">E-mail do cliente{modo === "enviar" && podeEnviar && whatsapp ? " (opcional)" : ""}</Label>
               <Input id="prop-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="cliente@empresa.com.br" />
             </div>
             <div className="space-y-1.5">
@@ -264,11 +264,11 @@ export const PropostaContrato = forwardRef<PropostaContratoRef, Props>(function 
           </div>
           <label className="flex items-center gap-2 text-sm">
             <Switch checked={whatsapp} onCheckedChange={setWhatsapp} />
-            <MessageCircle className="h-4 w-4 text-emerald-600" /> Enviar também pelo WhatsApp
+            <MessageCircle className="h-4 w-4 text-emerald-600" /> Enviar pelo WhatsApp
           </label>
           <div className="flex items-center justify-between gap-2 flex-wrap">
             <p className="text-[11px] text-muted-foreground">
-              {modo === "enviar" && podeEnviar ? "A proposta vale 15 dias. O e-mail sempre recebe o link." : "O contrato abre já com modelo, valores e contato preenchidos."}
+              {modo === "enviar" && podeEnviar ? "A proposta vale 15 dias. Vai pelo e-mail, pelo WhatsApp ou pelos dois, conforme preenchido acima." : "O contrato abre já com modelo, valores e contato preenchidos."}
             </p>
             {link && (
               <Button variant="ghost" size="sm" onClick={() => navigator.clipboard.writeText(link).then(() => toast.success("Link da proposta copiado"))}>

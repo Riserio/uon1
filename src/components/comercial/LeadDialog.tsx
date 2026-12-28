@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { toast } from "sonner";
-import { Archive, FileText, Lock, MessageCircle, Plus } from "lucide-react";
+import { Archive, ClipboardList, FileText, Lock, MessageCircle, Plus } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -25,7 +25,9 @@ import {
 } from "@/components/ui/alert-dialog";
 import { ComentariosPanel } from "./ComentariosPanel";
 import { CotacaoDialog } from "./CotacaoDialog";
+import { useNomesUsuarios } from "./useNomesUsuarios";
 import { STATUS_COTACAO, type ComercialCotacao, type ComercialEtapa, type ComercialFunil, type ComercialLead, type ComercialVendedor } from "./types";
+import { passoDaEtapa, resumoPasso, type LeadPasso } from "./passos";
 import { linkWhatsapp, somenteDigitos } from "./utils";
 
 const NENHUM = "__nenhum__";
@@ -37,8 +39,10 @@ interface Props {
   etapas: ComercialEtapa[];
   vendedores: ComercialVendedor[];
   lead: ComercialLead | null;
-  /** Etapa sugerida ao criar (ex.: quando a mudança de etapa exige motivo). */
-  etapaInicialId?: string | null;
+  /** Mudança para uma etapa que pergunta algo (ou novo registro na etapa atual). */
+  onPasso: (lead: ComercialLead, etapa: ComercialEtapa) => void;
+  onGanho: (lead: ComercialLead) => void;
+  onEnviarFormulario: (lead: ComercialLead) => void;
   /** Usuário que só cria para si (Vendedor/Líder): o lead novo fica com ele. */
   vendedorFixoId?: string | null;
   /** Pode alterar este lead (dono, ou gerente da equipe, ou admin). Sem isso: leitura + comentário. */
@@ -72,7 +76,9 @@ export function LeadDialog({
   etapas,
   vendedores,
   lead,
-  etapaInicialId,
+  onPasso,
+  onGanho,
+  onEnviarFormulario,
   vendedorFixoId,
   podeEditar,
   gestor,
@@ -112,19 +118,39 @@ export function LeadDialog({
         produto: lead.produto ?? NENHUM,
         indicacao_externa: lead.indicacao_externa,
         indicador_nome: lead.indicador_nome ?? "",
-        etapa_id: etapaInicialId ?? lead.etapa_id,
+        etapa_id: lead.etapa_id,
         motivo_perda: lead.motivo_perda ?? "",
         observacoes: lead.observacoes ?? "",
       });
     } else {
-      setForm({ ...vazio(), etapa_id: etapaInicialId ?? etapas[0]?.id ?? "" });
+      setForm(vazio());
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, lead?.id, etapaInicialId]);
+  }, [open, lead?.id]);
 
   const set = <K extends keyof Form>(k: K, v: Form[K]) => setForm((f) => ({ ...f, [k]: v }));
   const etapaSel = etapas.find((e) => e.id === form.etapa_id);
-  const exigeMotivo = etapaSel?.tipo === "perdido";
+  const mudouEtapa = !!lead && form.etapa_id !== lead.etapa_id;
+  // As perguntas da etapa vêm depois de salvar; até lá o lead fica onde está.
+  const pedePasso = mudouEtapa && !!passoDaEtapa(etapaSel);
+  const exigeMotivo = etapaSel?.tipo === "perdido" && !pedePasso;
+  const etapaAtual = etapas.find((e) => e.id === lead?.etapa_id);
+
+  const { data: passos } = useQuery({
+    queryKey: ["comercial_lead_passos", lead?.id],
+    enabled: open && !!lead,
+    queryFn: async () => {
+      const { data, error } = await (supabase as any)
+        .from("comercial_lead_passos")
+        .select("id, tipo, dados, user_id, created_at")
+        .eq("lead_id", lead!.id)
+        .order("created_at", { ascending: false })
+        .limit(30);
+      if (error) throw error;
+      return data as LeadPasso[];
+    },
+  });
+  const nomesPassos = useNomesUsuarios((passos ?? []).map((p) => p.user_id));
 
   const { data: historico } = useQuery({
     queryKey: ["comercial_lead_historico", lead?.id],
@@ -166,7 +192,7 @@ export function LeadDialog({
         throw new Error("Escolha o vendedor responsável");
       const payload = {
         funil_id: funil.id,
-        etapa_id: form.etapa_id,
+        etapa_id: pedePasso ? lead!.etapa_id : form.etapa_id,
         nome: form.nome.trim(),
         associacao: form.associacao.trim() || null,
         cargo: form.cargo.trim() || null,
@@ -175,19 +201,23 @@ export function LeadDialog({
         produto: form.produto === NENHUM ? null : form.produto,
         indicacao_externa: form.indicacao_externa,
         indicador_nome: form.indicacao_externa ? form.indicador_nome.trim() : null,
-        motivo_perda: exigeMotivo ? form.motivo_perda.trim() : null,
+        motivo_perda: pedePasso ? lead!.motivo_perda : exigeMotivo ? form.motivo_perda.trim() : null,
         observacoes: form.observacoes.trim() || null,
       };
       const q = (supabase as any).from("comercial_leads");
       const { error } = lead ? await q.update(payload).eq("id", lead.id) : await q.insert(payload);
       if (error) throw error;
+      return payload;
     },
-    onSuccess: () => {
-      toast.success(lead ? "Lead atualizado" : "Lead cadastrado");
+    onSuccess: (payload) => {
+      const salvo = lead ? { ...lead, ...payload } : null;
+      if (!pedePasso) toast.success(lead ? "Lead atualizado" : "Lead cadastrado");
       qc.invalidateQueries({ queryKey: ["comercial_leads", funil.id] });
       qc.invalidateQueries({ queryKey: ["comercial_cotacoes"] });
       if (lead) qc.invalidateQueries({ queryKey: ["comercial_lead_historico", lead.id] });
       onOpenChange(false);
+      if (salvo && etapaSel && pedePasso) onPasso(salvo, etapaSel);
+      else if (salvo && mudouEtapa && etapaSel?.tipo === "ganho") onGanho(salvo);
     },
     onError: (e: any) => toast.error(e.message),
   });
@@ -402,6 +432,56 @@ export function LeadDialog({
             </div>
           )}
 
+          {lead && ((passos?.length ?? 0) > 0 || (podeEditar && (etapaAtual?.acao === "contato" || etapaAtual?.acao === "reuniao" || etapaAtual?.tipo === "ganho"))) && (
+            <div className="rounded-xl border p-3 space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground flex items-center gap-1.5">
+                  <ClipboardList className="h-3.5 w-3.5" /> Atendimento
+                </p>
+                {podeEditar && (etapaAtual?.acao === "contato" || etapaAtual?.acao === "reuniao") && (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => {
+                      onOpenChange(false);
+                      onPasso(lead, etapaAtual);
+                    }}
+                  >
+                    {etapaAtual.acao === "contato" ? "Registrar contato" : lead.reuniao_em ? "Remarcar reunião" : "Marcar reunião"}
+                  </Button>
+                )}
+                {podeEditar && etapaAtual?.tipo === "ganho" && (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => {
+                      onOpenChange(false);
+                      onEnviarFormulario(lead);
+                    }}
+                  >
+                    Enviar formulário
+                  </Button>
+                )}
+              </div>
+              {(passos ?? []).map((p) => {
+                const r = resumoPasso(p);
+                return (
+                  <div key={p.id} className="rounded-lg bg-muted/40 px-3 py-2 text-sm">
+                    <p className="text-[11px] text-muted-foreground">
+                      <b className="text-foreground">{nomesPassos.get(p.user_id) ?? "—"}</b> · {format(new Date(p.created_at), "dd/MM/yyyy HH:mm")}
+                    </p>
+                    <p className="font-medium">{r.titulo}</p>
+                    {r.detalhes.map((t) => (
+                      <p key={t} className="text-xs text-muted-foreground whitespace-pre-wrap">
+                        {t}
+                      </p>
+                    ))}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
           {lead && <ComentariosPanel entidade="lead" entidadeId={lead.id} />}
 
           {lead && (
@@ -438,7 +518,7 @@ export function LeadDialog({
               </Button>
               {podeEditar && (
                 <Button onClick={() => salvar.mutate()} disabled={salvar.isPending}>
-                  Salvar
+                  {pedePasso ? "Continuar" : "Salvar"}
                 </Button>
               )}
             </div>

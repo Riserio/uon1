@@ -26,7 +26,7 @@ export const VARIAVEIS: Record<string, string> = {
 };
 
 // Variável usada no final da URL do botão (quando o template tem botão de link dinâmico)
-export const BOTAO_PADRAO: Partial<Record<TemplateWa, string>> = { convite: "token", lembrete: "token", concluido: "token", proposta: "token" };
+export const BOTAO_PADRAO: Partial<Record<TemplateWa, string>> = { convite: "token", lembrete: "token", concluido: "token", proposta: "token", formulario: "token" };
 
 export const PARAMETROS_PADRAO: Record<TemplateWa, string[]> = {
   convite: ["nome", "contrato", "numero", "empresa", "prazo"],
@@ -35,6 +35,7 @@ export const PARAMETROS_PADRAO: Record<TemplateWa, string[]> = {
   concluido: ["nome", "contrato", "numero", "codigo_verificacao"],
   aviso: ["nome", "contrato", "numero", "assunto"],
   proposta: ["nome", "contrato", "numero", "empresa", "valor", "prazo"],
+  formulario: ["nome", "contrato", "empresa"],
 };
 
 const esc = (s: string) =>
@@ -89,6 +90,28 @@ export async function configWhatsApp(db: SupabaseClient, cache: CacheMensagens) 
 // A Meta recusa corpo que começa ou termina com variável: por isso o texto final.
 // ---------------------------------------------------------------------------
 export const TEMPLATES_META = [
+  {
+    name: "comercial_formulario",
+    category: "UTILITY",
+    components: [
+      {
+        type: "BODY",
+        text: "Olá, {{1}}!\n\nPara seguir com a sua contratação, precisamos de alguns dados.\n\n📄 Formulário: {{2}}\n- Enviado por: {{3}}\n\nToque no botão abaixo para preencher.",
+        example: { body_text: [["Ana Souza", "Formulário de contratação Vangard - PPR", "Vangard Gestora"]] },
+      },
+      {
+        type: "BUTTONS",
+        buttons: [
+          {
+            type: "URL",
+            text: "Preencher formulário",
+            url: "https://vangard.uon1.com.br/f/{{1}}",
+            example: ["https://vangard.uon1.com.br/f/formulario-de-contratacao-vangard"],
+          },
+        ],
+      },
+    ],
+  },
   {
     name: "uonisign_proposta",
     category: "UTILITY",

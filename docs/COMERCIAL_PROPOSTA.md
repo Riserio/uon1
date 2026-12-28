@@ -13,7 +13,7 @@ Código do servidor: ações `prop_*` em `supabase/functions/uonisign/index.ts`.
 2. **Cotação**: ao escolher um produto com modelo, aparecem os "Valores da
    proposta". O total é calculado pelos campos `soma_valor` do modelo.
 3. **Dois caminhos**:
-   - **Enviar proposta ao cliente** (e-mail obrigatório, WhatsApp opcional):
+   - **Enviar proposta ao cliente** (e-mail, WhatsApp ou os dois):
      o cliente abre `/proposta/:token`, vê os valores, aceita com código de 6
      dígitos, preenche os dados cadastrais e cai direto em `/assinar/:token`.
    - **Preencher o contrato eu mesmo**: abre o assistente do Uon1 Sign com

@@ -6,6 +6,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2.81.1";
 
 export const APP_URL = (Deno.env.get("APP_URL") || "https://vangard.uon1.com.br").replace(/\/$/, "");
 export const linkAssinatura = (token: string) => `${APP_URL}/assinar/${token}`;
+export const linkFormulario = (slug: string) => `${APP_URL}/f/${slug}`;
 export const linkProposta = (token: string) => `${APP_URL}/proposta/${token}`;
 
 const esc = (s: string) =>
@@ -126,7 +127,7 @@ async function despacharEmail(opts: OpcoesEmail): Promise<{ ok: boolean; erro?: 
 // Fora da janela de 24h a Meta só aceita template aprovado — os nomes podem ser
 // trocados por secrets sem mudar código.
 // ---------------------------------------------------------------------------
-export type TemplateWa = "convite" | "codigo" | "lembrete" | "concluido" | "aviso" | "proposta";
+export type TemplateWa = "convite" | "codigo" | "lembrete" | "concluido" | "aviso" | "proposta" | "formulario";
 const TEMPLATE_PADRAO: Record<TemplateWa, string> = {
   convite: "uonisign_convite",
   codigo: "uonisign_codigo",
@@ -134,6 +135,7 @@ const TEMPLATE_PADRAO: Record<TemplateWa, string> = {
   concluido: "uonisign_concluido",
   aviso: "uonisign_aviso",
   proposta: "uonisign_proposta",
+  formulario: "comercial_formulario",
 };
 
 export function telefoneWhatsApp(t?: string | null): string | null {
