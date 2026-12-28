@@ -14,6 +14,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ComercialKanban } from "@/components/comercial/ComercialKanban";
 import { ImportarLeadsDialog } from "@/components/comercial/ImportarLeadsDialog";
 import { LeadDialog } from "@/components/comercial/LeadDialog";
+import { useLembretesCliente } from "@/components/comercial/LembreteCliente";
 import { ParabensDialog } from "@/components/comercial/ParabensDialog";
 import { PassoEtapaDialog } from "@/components/comercial/PassoEtapaDialog";
 import { TarefasDoDia } from "@/components/comercial/TarefasDoDia";
@@ -175,6 +176,15 @@ export default function Comercial() {
       return contagens.sort((a, b) => b.total - a.total).find((c) => c.total > 0) ?? null;
     },
   });
+
+  const { data: lembretes = new Map() } = useLembretesCliente(funilId);
+  // O banco já levou o lead para a etapa seguinte; pergunta ali se é para lembrar o cliente.
+  const perguntarLembrete = (leadId: string) => {
+    const lead = leads.find((l) => l.id === leadId);
+    const atual = etapas.find((e) => e.id === lead?.etapa_id);
+    const destino = atual?.acao === "proposta" ? etapas.find((e) => e.ordem > atual.ordem && e.tipo === "aberta") : atual;
+    if (lead && destino?.acao === "aguardando") setPasso({ lead: { ...lead, etapa_id: destino.id }, etapa: destino });
+  };
 
   const nomes = useNomesUsuarios([
     ...leads.flatMap((l) => [l.lider_id, l.gerente_id]),
@@ -461,6 +471,7 @@ export default function Comercial() {
                 onAbrir={(lead) => setLeadAberto({ lead })}
                 onPasso={(lead, etapa) => setPasso({ lead, etapa })}
                 onGanho={(lead) => setGanho({ lead, festa: true })}
+                lembretes={lembretes}
                 podeMover={podeEditarLead}
               />
             </TabsContent>
@@ -516,6 +527,7 @@ export default function Comercial() {
           lead={leadAberto?.lead ?? null}
           onPasso={(lead, etapa) => setPasso({ lead, etapa })}
           onGanho={(lead) => setGanho({ lead, festa: true })}
+          onPropostaEnviada={perguntarLembrete}
           onEnviarFormulario={(lead) => setGanho({ lead, festa: false })}
           vendedorFixoId={gestor ? null : meuVendedor?.id ?? null}
           podeEditar={podeEditarLead(leadAberto?.lead ?? null)}
@@ -564,6 +576,7 @@ export default function Comercial() {
           produtos={funil?.produtos ?? []}
           produtoSugerido={propostaDe.lead.produto}
           cotacao={propostaDe.rascunho}
+          onPropostaEnviada={perguntarLembrete}
           podeEditar={podeEditarVendedor(propostaDe.lead.vendedor_id)}
           gestor={gestor}
         />
@@ -577,6 +590,7 @@ export default function Comercial() {
           leadNome={cotacaoAberta.lead?.nome ?? ""}
           produtos={funil?.produtos ?? []}
           cotacao={cotacaoAberta}
+          onPropostaEnviada={perguntarLembrete}
           podeEditar={podeEditarVendedor(cotacaoAberta.vendedor_id)}
           gestor={gestor}
         />

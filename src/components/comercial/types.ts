@@ -1,6 +1,21 @@
 export type EtapaTipo = "aberta" | "ganho" | "perdido";
 /** Pergunta feita ao mover um lead para a etapa. */
-export type EtapaAcao = "contato" | "reuniao" | "proposta";
+export type EtapaAcao = "contato" | "reuniao" | "proposta" | "aguardando";
+
+/** Lembrete automático ao cliente enquanto a proposta espera resposta. */
+export interface LembreteCliente {
+  lead_id: string;
+  cada_dias: number;
+  canais: ("email" | "whatsapp")[];
+  email: string | null;
+  telefone: string | null;
+  max_envios: number;
+  proximo_em: string;
+  enviados: number;
+  ativo: boolean;
+  ultimo_erro: string | null;
+  encerrado_motivo: string | null;
+}
 
 export interface ComercialFunil {
   id: string;
@@ -185,7 +200,7 @@ export const ETAPAS_PADRAO: Omit<ComercialEtapa, "id" | "funil_id">[] = [
   { nome: "Contato feito", cor: "#3b82f6", ordem: 2, tipo: "aberta", acao: "contato" },
   { nome: "Reunião agendada", cor: "#8b5cf6", ordem: 3, tipo: "aberta", acao: "reuniao" },
   { nome: "Pendente enviar proposta", cor: "#f59e0b", ordem: 4, tipo: "aberta", acao: "proposta" },
-  { nome: "Proposta enviada", cor: "#FF5515", ordem: 5, tipo: "aberta" },
+  { nome: "Proposta enviada", cor: "#FF5515", ordem: 5, tipo: "aberta", acao: "aguardando" },
   { nome: "Fechada", cor: "#16a34a", ordem: 6, tipo: "ganho" },
   { nome: "Cancelado", cor: "#dc2626", ordem: 7, tipo: "perdido" },
 ];

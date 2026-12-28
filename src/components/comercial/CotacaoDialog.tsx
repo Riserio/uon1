@@ -34,9 +34,11 @@ interface Props {
   podeEditar: boolean;
   /** Gerente/Admin: cancela, aprova pedido de cancelamento, arquiva, edita travadas. */
   gestor: boolean;
+  /** Proposta enviada ao cliente deste lead. */
+  onPropostaEnviada?: (leadId: string) => void;
 }
 
-export function CotacaoDialog({ open, onOpenChange, leadId, leadNome, produtos, produtoSugerido, cotacao, podeEditar, gestor }: Props) {
+export function CotacaoDialog({ open, onOpenChange, leadId, leadNome, produtos, produtoSugerido, cotacao, podeEditar, gestor, onPropostaEnviada }: Props) {
   const qc = useQueryClient();
   const [produto, setProduto] = useState(NENHUM);
   const [descricao, setDescricao] = useState("");
@@ -331,6 +333,7 @@ export function CotacaoDialog({ open, onOpenChange, leadId, leadNome, produtos, 
             leadNome={leadNome}
             podeEditar={podeEditar}
             salvar={salvarParaProposta}
+            onEnviada={() => onPropostaEnviada?.(leadId)}
             onFeito={() => {
               invalidar();
               onOpenChange(false);

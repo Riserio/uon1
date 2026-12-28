@@ -83,9 +83,11 @@ export const uonisign = {
   // Proposta comercial (cotação → aceite → contrato)
   propEnviar: (p: { cotacao_id: string; email: string; telefone?: string; whatsapp: boolean }) =>
     chamar<{ ok: true; whatsapp: boolean | null; link: string }>("prop_enviar", p),
-  /** Comercial: envia ao cliente o link de um formulário publicado. */
+  /** Comercial: boas-vindas ao cliente com o link de um formulário publicado. */
   formEnviar: (p: { lead_id: string; formulario_id: string; email: string; telefone: string; whatsapp: boolean }) =>
-    chamar<{ ok: boolean; email: boolean | null; whatsapp: boolean | null; link: string }>("form_enviar", p),
+    chamar<{ ok: boolean; email: boolean | null; whatsapp: boolean | null; erro_whatsapp?: string | null; link: string }>("form_enviar", p),
+  /** Comercial: adianta o lembrete da proposta ao cliente. */
+  lembreteAgora: (lead_id: string) => chamar<{ ok: boolean; erro: string | null; encerrado?: string }>("lembrete_agora", { lead_id }),
   propAbrir: (token: string) => chamar<PaginaProposta>("prop_abrir", { token }, true),
   propCodigo: (token: string, canal: "email" | "whatsapp") =>
     chamar<{ ok: true; destino: string; validade_min: number }>("prop_codigo", { token, canal }, true),

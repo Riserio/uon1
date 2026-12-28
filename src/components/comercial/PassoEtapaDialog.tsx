@@ -15,6 +15,8 @@ import { conectarGoogle, enviarAoGoogle, useGoogleAgenda } from "./googleAgenda"
 import { MOTIVOS_PERDA, MOTIVO_CONCORRENTE, MOTIVO_OUTRO, passoDaEtapa, textoMotivo, type DadosPasso, type PassoTipo } from "./passos";
 import type { ComercialEtapa, ComercialLead } from "./types";
 import { formatarWhatsapp } from "./utils";
+import { emailValido, mascarar, soDigitos } from "../../../supabase/functions/uonisign/modelo";
+import { useContatoDaProposta } from "./LembreteCliente";
 
 interface Props {
   /** Lead sendo movido e a etapa de destino. A etapa só muda quando o passo é salvo. */
@@ -31,11 +33,14 @@ const LEMBRETES = [
   { min: 30, rotulo: "30 min antes" },
   { min: 15, rotulo: "15 min antes" },
 ];
+const INTERVALOS = [2, 3, 5, 7, 15];
+const LIMITES = [3, 5, 10];
 const DURACOES = [30, 60, 90, 120];
 const TITULO: Record<PassoTipo, string> = {
   contato: "Como foi o contato?",
   reuniao: "Quando será a reunião?",
   proposta: "Vamos à proposta",
+  aguardando: "Lembrar o cliente da proposta?",
   perdido: "Por que este lead foi cancelado?",
 };
 const instante = (dia: string, hora: string) => (dia && hora ? new Date(`${dia}T${hora}`) : null);
@@ -56,6 +61,7 @@ export function PassoEtapaDialog({ passo, onFechar, produtos, onGerarProposta }:
   /** Evento salvo sem Google conectado: convida a vincular. */
   const [convite, setConvite] = useState<string | null>(null);
   const [conectando, setConectando] = useState(false);
+  const { data: contato } = useContatoDaProposta(tipo === "aguardando" ? (lead?.id ?? null) : null);
   const { data: conta } = useGoogleAgenda(!!passo && (tipo === "contato" || tipo === "reuniao"));
 
   useEffect(() => {
@@ -72,6 +78,23 @@ export function PassoEtapaDialog({ passo, onFechar, produtos, onGerarProposta }:
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [passo]);
 
+  // Lembrete já configurado, ou o contato usado na proposta
+  useEffect(() => {
+    if (tipo !== "aguardando" || !lead || !contato) return;
+    const l = contato.lembrete;
+    const tel = soDigitos(l?.telefone ?? contato.telefone ?? lead.whatsapp ?? "").replace(/^55(?=\d{11}$)/, "");
+    const email = l?.email ?? contato.email ?? "";
+    setDados({
+      lembrar: l?.ativo ? true : undefined,
+      cada_dias: l?.cada_dias ?? 3,
+      max_envios: l?.max_envios ?? 5,
+      canais: l?.canais ?? [...(tel.length === 11 ? (["whatsapp"] as const) : []), ...(email ? (["email"] as const) : [])],
+      email,
+      telefone: tel,
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [contato, tipo, lead?.id]);
+
   const set = (p: Partial<DadosPasso>) => setDados((d) => ({ ...d, ...p }));
   const quando = instante(dia, hora);
   const marcaData = tipo === "reuniao" || (tipo === "contato" && followup === true);
@@ -87,6 +110,14 @@ export function PassoEtapaDialog({ passo, onFechar, produtos, onGerarProposta }:
       if (quando <= new Date()) return "Escolha um horário no futuro";
     }
     if (tipo === "proposta" && !escolha) return "Escolha como seguir";
+    if (tipo === "aguardando") {
+      if (dados.lembrar === undefined) return "Diga se é para lembrar o cliente";
+      if (dados.lembrar) {
+        if (!dados.canais?.length) return "Escolha WhatsApp, e-mail ou os dois";
+        if (dados.canais.includes("email") && !emailValido(dados.email ?? "")) return "Informe um e-mail válido do cliente";
+        if (dados.canais.includes("whatsapp") && soDigitos(dados.telefone ?? "").length !== 11) return "Informe o celular com DDD + 9 dígitos";
+      }
+    }
     if (tipo === "perdido") {
       if (!dados.motivo) return "Escolha o motivo do cancelamento";
       if (dados.motivo === MOTIVO_OUTRO && !dados.observacao?.trim()) return "Descreva o motivo";
@@ -103,7 +134,7 @@ export function PassoEtapaDialog({ passo, onFechar, produtos, onGerarProposta }:
       const l = lead!;
       const iso = marcaData ? quando!.toISOString() : null;
       const registro: DadosPasso = {
-        ...dados,
+        ...(tipo === "aguardando" && !dados.lembrar ? { lembrar: false } : dados),
         ...(tipo === "contato" && iso ? { followup_em: iso } : {}),
         ...(tipo === "reuniao" ? { reuniao_em: iso! } : {}),
         ...(escolha ? { escolha } : {}),
@@ -142,13 +173,15 @@ export function PassoEtapaDialog({ passo, onFechar, produtos, onGerarProposta }:
       qc.invalidateQueries({ queryKey: ["comercial_lead_passos", l.id] });
       qc.invalidateQueries({ queryKey: ["comercial_lead_historico", l.id] });
       qc.invalidateQueries({ queryKey: ["painel_agenda"] });
+      qc.invalidateQueries({ queryKey: ["comercial_lembretes_cliente"] });
+      qc.invalidateQueries({ queryKey: ["comercial_contato_proposta", l.id] });
       if (eventoId && conta === null) {
         setConvite(eventoId);
         return;
       }
       onFechar();
       toast.success(
-        tipo === "reuniao" ? "Reunião marcada" : tipo === "perdido" ? "Cancelamento registrado" : escolha === "lembrar" ? "Você será lembrado todo dia útil até enviar" : "Registrado",
+        tipo === "reuniao" ? "Reunião marcada" : tipo === "perdido" ? "Cancelamento registrado" : tipo === "aguardando" && dados.lembrar ? `O cliente será lembrado a cada ${dados.cada_dias} dias` : escolha === "lembrar" ? "Você será lembrado todo dia útil até enviar" : "Registrado",
       );
       if (escolha === "gerar") onGerarProposta(l);
       if (eventoId && conta) {
@@ -304,6 +337,42 @@ export function PassoEtapaDialog({ passo, onFechar, produtos, onGerarProposta }:
               </div>
             )}
 
+            {tipo === "aguardando" && (
+              <div className="space-y-4">
+                <Escolha rotulo="Enviar lembretes automáticos ao cliente?" valor={dados.lembrar} onChange={(v) => set({ lembrar: v })} />
+                {dados.lembrar && (
+                  <>
+                    <Pilulas rotulo="A cada" opcoes={INTERVALOS.map((d) => ({ v: d, t: `${d} dias` }))} marcada={(d) => d === dados.cada_dias} onClick={(cada_dias) => set({ cada_dias })} />
+                    <Pilulas rotulo="Parar depois de" opcoes={LIMITES.map((n) => ({ v: n, t: `${n} lembretes` }))} marcada={(n) => n === dados.max_envios} onClick={(max_envios) => set({ max_envios })} />
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      {(["whatsapp", "email"] as const).map((c) => {
+                        const ligado = !!dados.canais?.includes(c);
+                        return (
+                          <div key={c} className="space-y-2">
+                            <label className="flex items-center gap-2 text-sm font-medium">
+                              <Switch checked={ligado} onCheckedChange={(v) => set({ canais: v ? [...(dados.canais ?? []), c] : dados.canais?.filter((x) => x !== c) })} />
+                              {c === "email" ? "E-mail" : "WhatsApp"}
+                            </label>
+                            {c === "email" ? (
+                              <Input aria-label="E-mail do cliente" type="email" placeholder="cliente@empresa.com.br" disabled={!ligado} value={dados.email ?? ""} onChange={(e) => set({ email: e.target.value })} />
+                            ) : (
+                              <Input aria-label="Celular do cliente" inputMode="tel" placeholder="(31) 99999-9999" disabled={!ligado} value={mascarar("celular", dados.telefone ?? "")} onChange={(e) => set({ telefone: soDigitos(e.target.value) })} />
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                    <p className="text-xs text-muted-foreground">
+                      {contato?.temProposta
+                        ? "O lembrete leva o link da proposta, o valor e a validade."
+                        : "Este lead não tem proposta enviada pelo sistema: o lembrete vai sem link e indica o vendedor para contato."}{" "}
+                      Sai às 9h, em dias úteis, e para sozinho quando o cliente responder, a proposta vencer ou o card mudar de coluna.
+                    </p>
+                  </>
+                )}
+              </div>
+            )}
+
             {tipo === "perdido" && (
               <div className="space-y-4">
                 <Pilulas rotulo="Motivo *" opcoes={MOTIVOS_PERDA.map((m) => ({ v: m, t: m }))} marcada={(m) => m === dados.motivo} onClick={(motivo) => set({ motivo })} />
@@ -339,7 +408,7 @@ export function PassoEtapaDialog({ passo, onFechar, produtos, onGerarProposta }:
               {tipo !== "proposta" && (
                 <Button variant={tipo === "perdido" ? "destructive" : "default"} onClick={() => salvar.mutate(undefined)} disabled={salvar.isPending}>
                   {salvar.isPending && <Loader2 className="animate-spin" />}
-                  {tipo === "reuniao" ? "Marcar reunião" : tipo === "perdido" ? "Cancelar lead" : "Salvar contato"}
+                  {tipo === "reuniao" ? "Marcar reunião" : tipo === "perdido" ? "Cancelar lead" : tipo === "aguardando" ? "Salvar" : "Salvar contato"}
                 </Button>
               )}
             </DialogFooter>

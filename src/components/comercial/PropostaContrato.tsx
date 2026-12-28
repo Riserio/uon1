@@ -48,6 +48,8 @@ interface Props {
   onEstado: (e: { podeAgir: boolean; ocupado: boolean; podeEnviar: boolean }) => void;
   /** Grava a cotação (com os valores da tela) e devolve o id. */
   salvar: () => Promise<string>;
+  /** Proposta entregue ao cliente (antes de fechar). */
+  onEnviada?: () => void;
   /** Fecha o diálogo da cotação depois de uma ação concluída. */
   onFeito: () => void;
 }
@@ -60,7 +62,7 @@ const celularBR = (v?: string | null) => {
 
 /** Da cotação para o contrato: enviar a proposta ao cliente ou preencher o contrato. */
 export const PropostaContrato = forwardRef<PropostaContratoRef, Props>(function PropostaContrato(
-  { cotacao, leadId, templateId, termos, leadNome, podeEditar, modo, onModo, onEstado, salvar, onFeito },
+  { cotacao, leadId, templateId, termos, leadNome, podeEditar, modo, onModo, onEstado, salvar, onEnviada, onFeito },
   ref,
 ) {
   const qc = useQueryClient();
@@ -131,6 +133,7 @@ export const PropostaContrato = forwardRef<PropostaContratoRef, Props>(function 
     if (whatsapp && r.whatsapp === false) toast.warning("O WhatsApp não foi entregue. O e-mail foi enviado normalmente.");
     qc.invalidateQueries({ queryKey: ["comercial_cotacoes"] });
     onFeito();
+    onEnviada?.();
   };
 
   const preencherContrato = async () => {

@@ -1,9 +1,9 @@
 import { endOfDay, format, isSameDay } from "date-fns";
 import type { ComercialEtapa, ComercialLead } from "./types";
 
-export type PassoTipo = "contato" | "reuniao" | "proposta" | "perdido";
-/** "formulario" é gravado pelo servidor no envio; não pergunta nada ao mover. */
-export type RegistroTipo = PassoTipo | "formulario";
+export type PassoTipo = "contato" | "reuniao" | "proposta" | "aguardando" | "perdido";
+/** "formulario" e "lembrete_cliente" são gravados pelo servidor no envio; não perguntam nada ao mover. */
+export type RegistroTipo = PassoTipo | "formulario" | "lembrete_cliente";
 
 /** O que a tela pergunta ao mover um lead para a etapa (null = só move). */
 export const passoDaEtapa = (e: Pick<ComercialEtapa, "tipo" | "acao"> | null | undefined): PassoTipo | null =>
@@ -26,6 +26,13 @@ export interface DadosPasso {
   no_prazo?: boolean;
   formulario?: string;
   canais?: ("email" | "whatsapp")[];
+  /** Lembrete ao cliente. */
+  lembrar?: boolean;
+  cada_dias?: number;
+  max_envios?: number;
+  email?: string;
+  telefone?: string;
+  envio?: number;
 }
 
 export interface LeadPasso {
@@ -56,6 +63,8 @@ export function textoMotivo(d: DadosPasso): string {
   return [base + comQuem, d.observacao?.trim()].filter(Boolean).join(": ");
 }
 
+export const textoCanais = (c: DadosPasso["canais"]) => (c ?? []).map((x) => (x === "email" ? "e-mail" : "WhatsApp")).join(" e ");
+
 /** Linhas para o histórico do lead. */
 export function resumoPasso(p: Pick<LeadPasso, "tipo" | "dados">): { titulo: string; detalhes: string[] } {
   const d = p.dados;
@@ -72,9 +81,15 @@ export function resumoPasso(p: Pick<LeadPasso, "tipo" | "dados">): { titulo: str
       return { titulo: d.escolha === "gerar" ? "Proposta em preparação" : "Lembrete diário para enviar a proposta", detalhes: [] };
     case "formulario":
       return {
-        titulo: `Formulário enviado: ${d.formulario ?? "—"}`,
-        detalhes: limpar([(d.canais ?? []).map((c) => (c === "email" ? "e-mail" : "WhatsApp")).join(" e ")]),
+        titulo: "Boas-vindas enviadas ao cliente",
+        detalhes: limpar([d.formulario, `Por ${textoCanais(d.canais)}`]),
       };
+    case "aguardando":
+      return d.lembrar
+        ? { titulo: `Lembrar o cliente a cada ${d.cada_dias} dias`, detalhes: [`Por ${textoCanais(d.canais)}, até ${d.max_envios} vezes`] }
+        : { titulo: "Proposta enviada, sem lembrete ao cliente", detalhes: [] };
+    case "lembrete_cliente":
+      return { titulo: `Lembrete ${d.envio} de ${d.max_envios} enviado ao cliente`, detalhes: [`Por ${textoCanais(d.canais)}`] };
     case "perdido":
       return {
         titulo: `Cancelado: ${textoMotivo(d)}`,

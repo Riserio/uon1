@@ -2,14 +2,14 @@ import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { differenceInDays, format } from "date-fns";
 import { toast } from "sonner";
-import { CalendarClock, ChevronDown, ChevronUp, MessageCircle, PhoneCall, QrCode, Share2, User } from "lucide-react";
+import { BellRing, CalendarClock, ChevronDown, ChevronUp, MessageCircle, PhoneCall, QrCode, Share2, User } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { KanbanColumn } from "@/components/KanbanColumn";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
 import { cn } from "@/lib/utils";
-import type { ComercialEtapa, ComercialLead, ComercialVendedor } from "./types";
+import type { ComercialEtapa, ComercialLead, ComercialVendedor, LembreteCliente } from "./types";
 import { passoDaEtapa } from "./passos";
 import { linkWhatsapp } from "./utils";
 
@@ -25,11 +25,13 @@ interface Props {
   /** Etapa que pergunta algo antes de mover (contato, reunião, proposta, cancelamento). */
   onPasso: (lead: ComercialLead, etapa: ComercialEtapa) => void;
   onGanho: (lead: ComercialLead) => void;
+  /** Leads com lembrete automático ao cliente ligado. */
+  lembretes: Map<string, LembreteCliente>;
   /** Só arrasta quem pode editar o lead (Líder vê a equipe em modo leitura). */
   podeMover: (lead: ComercialLead) => boolean;
 }
 
-export function ComercialKanban({ funilId, etapas, leads, vendedores, onAbrir, onPasso, onGanho, podeMover }: Props) {
+export function ComercialKanban({ funilId, etapas, leads, vendedores, onAbrir, onPasso, onGanho, lembretes, podeMover }: Props) {
   const qc = useQueryClient();
   const [arrastando, setArrastando] = useState<string | null>(null);
   const [visiveis, setVisiveis] = useState<Record<string, number>>({});
@@ -143,6 +145,11 @@ export function ComercialKanban({ funilId, etapas, leads, vendedores, onAbrir, o
                           )}
                         >
                           <PhoneCall className="h-3.5 w-3.5" /> Follow-up {format(new Date(lead.proximo_contato_em), "dd/MM 'às' HH:mm")}
+                        </p>
+                      )}
+                      {etapa.acao === "aguardando" && lembretes.has(lead.id) && (
+                        <p className="text-xs flex items-center gap-1 font-medium text-amber-700 dark:text-amber-300">
+                          <BellRing className="h-3.5 w-3.5" /> Lembra o cliente a cada {lembretes.get(lead.id)!.cada_dias}d
                         </p>
                       )}
                       {etapa.tipo === "perdido" && lead.motivo_perda && (
