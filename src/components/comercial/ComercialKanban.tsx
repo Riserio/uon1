@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { differenceInDays } from "date-fns";
 import { toast } from "sonner";
-import { ChevronDown, MessageCircle, QrCode, Share2, User } from "lucide-react";
+import { ChevronDown, ChevronUp, MessageCircle, QrCode, Share2, User } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { KanbanColumn } from "@/components/KanbanColumn";
 import { Badge } from "@/components/ui/badge";
@@ -12,7 +12,8 @@ import { cn } from "@/lib/utils";
 import type { ComercialEtapa, ComercialLead, ComercialVendedor } from "./types";
 import { linkWhatsapp } from "./utils";
 
-const POR_PAGINA = 15;
+/** Cards por coluna; o resto aparece em "Ver mais" para a página não ficar longa e pesada. */
+const POR_PAGINA = 10;
 
 interface Props {
   funilId: string;
@@ -150,7 +151,18 @@ export function ComercialKanban({ funilId, etapas, leads, vendedores, onAbrir, p
                     onClick={() => setVisiveis((v) => ({ ...v, [etapa.id]: limite + POR_PAGINA }))}
                   >
                     <ChevronDown className="h-3 w-3 mr-1" />
-                    Carregar mais ({daEtapa.length - limite} restantes)
+                    Ver mais ({daEtapa.length - limite} restantes)
+                  </Button>
+                )}
+                {limite > POR_PAGINA && daEtapa.length > POR_PAGINA && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="w-full text-xs text-muted-foreground"
+                    onClick={() => setVisiveis((v) => ({ ...v, [etapa.id]: POR_PAGINA }))}
+                  >
+                    <ChevronUp className="h-3 w-3 mr-1" />
+                    Ver menos
                   </Button>
                 )}
               </KanbanColumn>
