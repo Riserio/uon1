@@ -2183,6 +2183,7 @@ export type Database = {
       }
       comercial_etapas: {
         Row: {
+          acao: string | null
           cor: string
           created_at: string
           funil_id: string
@@ -2194,6 +2195,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          acao?: string | null
           cor?: string
           created_at?: string
           funil_id: string
@@ -2204,6 +2206,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          acao?: string | null
           cor?: string
           created_at?: string
           funil_id?: string
@@ -2229,6 +2232,7 @@ export type Database = {
           created_at: string
           created_by: string | null
           descricao: string | null
+          formulario_id: string | null
           id: string
           nome: string
           produtos: string[]
@@ -2241,6 +2245,7 @@ export type Database = {
           created_at?: string
           created_by?: string | null
           descricao?: string | null
+          formulario_id?: string | null
           id?: string
           nome: string
           produtos?: string[]
@@ -2252,13 +2257,22 @@ export type Database = {
           created_at?: string
           created_by?: string | null
           descricao?: string | null
+          formulario_id?: string | null
           id?: string
           nome?: string
           produtos?: string[]
           slug?: string
           updated_at?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "comercial_funis_formulario_id_fkey"
+            columns: ["formulario_id"]
+            isOneToOne: false
+            referencedRelation: "formularios"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       comercial_lead_historico: {
         Row: {
@@ -2310,6 +2324,72 @@ export type Database = {
           },
         ]
       }
+      comercial_lead_passos: {
+        Row: {
+          created_at: string
+          dados: NonNullable<Json>
+          etapa_de: string | null
+          etapa_para: string | null
+          evento_id: string | null
+          id: string
+          lead_id: string
+          tipo: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          dados?: NonNullable<Json>
+          etapa_de?: string | null
+          etapa_para?: string | null
+          evento_id?: string | null
+          id?: string
+          lead_id: string
+          tipo: string
+          user_id?: string
+        }
+        Update: {
+          created_at?: string
+          dados?: NonNullable<Json>
+          etapa_de?: string | null
+          etapa_para?: string | null
+          evento_id?: string | null
+          id?: string
+          lead_id?: string
+          tipo?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "comercial_lead_passos_etapa_de_fkey"
+            columns: ["etapa_de"]
+            isOneToOne: false
+            referencedRelation: "comercial_etapas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "comercial_lead_passos_etapa_para_fkey"
+            columns: ["etapa_para"]
+            isOneToOne: false
+            referencedRelation: "comercial_etapas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "comercial_lead_passos_evento_id_fkey"
+            columns: ["evento_id"]
+            isOneToOne: false
+            referencedRelation: "eventos"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "comercial_lead_passos_lead_id_fkey"
+            columns: ["lead_id"]
+            isOneToOne: false
+            referencedRelation: "comercial_leads"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       comercial_leads: {
         Row: {
           arquivado_em: string | null
@@ -2331,6 +2411,8 @@ export type Database = {
           observacoes: string | null
           origem: string
           produto: string | null
+          proximo_contato_em: string | null
+          reuniao_em: string | null
           updated_at: string
           vendedor_id: string | null
           whatsapp: string | null
@@ -2356,6 +2438,8 @@ export type Database = {
           observacoes?: string | null
           origem?: string
           produto?: string | null
+          proximo_contato_em?: string | null
+          reuniao_em?: string | null
           updated_at?: string
           vendedor_id?: string | null
           whatsapp?: string | null
@@ -2380,6 +2464,8 @@ export type Database = {
           observacoes?: string | null
           origem?: string
           produto?: string | null
+          proximo_contato_em?: string | null
+          reuniao_em?: string | null
           updated_at?: string
           vendedor_id?: string | null
           whatsapp?: string | null
@@ -12263,6 +12349,10 @@ export type Database = {
         Returns: Json
       }
       comercial_lead_fechado: { Args: { _etapa_id: string }; Returns: boolean }
+      comercial_lembretes_diarios: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
       comercial_lideres_de: { Args: { _uid: string }; Returns: string[] }
       comercial_meu_acesso: { Args: Record<PropertyKey, never>; Returns: Json }
       comercial_moeda: { Args: { _v: string }; Returns: number }
@@ -12320,6 +12410,19 @@ export type Database = {
           p_whatsapp: string
         }
         Returns: boolean
+      }
+      comercial_registrar_passo: {
+        Args: {
+          p_dados?: Json
+          p_etapa: string
+          p_evento?: Json
+          p_followup?: string
+          p_lead: string
+          p_motivo?: string
+          p_reuniao?: string
+          p_tipo: string
+        }
+        Returns: string
       }
       comercial_ve_todos_leads: { Args: { _uid: string }; Returns: boolean }
       comercial_vendedor_do_lead: {
