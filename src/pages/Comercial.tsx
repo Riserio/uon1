@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { format } from "date-fns";
-import { Download, FileSignature, Plus, Search, Settings2, Target } from "lucide-react";
+import { Download, FileSignature, Plus, Search, Settings2, Target, Upload } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { PageHeader } from "@/components/ui/page-header";
@@ -12,6 +12,7 @@ import { Switch } from "@/components/ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ComercialKanban } from "@/components/comercial/ComercialKanban";
+import { ImportarLeadsDialog } from "@/components/comercial/ImportarLeadsDialog";
 import { LeadDialog } from "@/components/comercial/LeadDialog";
 import { VendedoresTab } from "@/components/comercial/VendedoresTab";
 import { FunilConfigDialog } from "@/components/comercial/FunilConfigDialog";
@@ -64,6 +65,7 @@ export default function Comercial() {
   const [cotacaoAberta, setCotacaoAberta] = useState<CotacaoComLead | null>(null);
   const [config, setConfig] = useState<"editar" | "novo" | null>(null);
   const [tabelaPrecos, setTabelaPrecos] = useState(false);
+  const [importando, setImportando] = useState(false);
 
   const { data: funis = [], isLoading: carregandoFunis } = useQuery({
     queryKey: ["comercial_funis"],
@@ -221,6 +223,7 @@ export default function Comercial() {
         Lider: (l.lider_id && nomes.get(l.lider_id)) || "",
         Gerente: (l.gerente_id && nomes.get(l.gerente_id)) || "",
         Origem: l.origem,
+        "Quem indicou": l.indicador_nome ?? "",
         "Motivo cancelamento": l.motivo_perda ?? "",
         "Criado em": format(new Date(l.created_at), "dd/MM/yyyy"),
       })),
@@ -399,6 +402,11 @@ export default function Comercial() {
                     <Switch checked={verArquivados} onCheckedChange={setVerArquivados} /> Arquivados
                   </label>
                 )}
+                {gestor && (aba ?? abaPadrao) === "funil" && etapas.length > 0 && (
+                  <Button variant="outline" onClick={() => setImportando(true)}>
+                    <Upload className="h-4 w-4 mr-1" /> Importar
+                  </Button>
+                )}
                 {gestor && (aba ?? abaPadrao) === "funil" && (
                   <Button variant="outline" onClick={exportarLeads} disabled={filtrados.length === 0}>
                     <Download className="h-4 w-4 mr-1" /> Exportar
@@ -475,6 +483,19 @@ export default function Comercial() {
           gestor={gestor}
           vendedoresPermitidos={nivel === "admin" ? null : vendedoresEditaveis}
           podeEditarVendedor={podeEditarVendedor}
+        />
+      )}
+
+      {funil && gestor && (
+        <ImportarLeadsDialog
+          key={funil.id}
+          open={importando}
+          onOpenChange={setImportando}
+          funil={funil}
+          etapas={etapas}
+          vendedores={vendedores}
+          leads={leads}
+          vendedoresPermitidos={nivel === "admin" ? null : vendedoresEditaveis}
         />
       )}
 
