@@ -1,14 +1,20 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.81.1';
 
+// O projeto não gera tipos do banco para as edge functions.
+// deno-lint-ignore no-explicit-any
+type Db = any;
+// deno-lint-ignore no-explicit-any
+type Row = Record<string, any>;
+
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
 };
 
 async function refreshAccessToken(
-  supabase: ReturnType<typeof createClient>,
-  integration: Record<string, unknown>,
+  supabase: Db,
+  integration: Row,
   clientId: string,
   clientSecret: string
 ): Promise<string | null> {
@@ -46,8 +52,8 @@ async function refreshAccessToken(
 }
 
 async function syncSingleAccount(
-  supabase: ReturnType<typeof createClient>,
-  integration: Record<string, unknown>,
+  supabase: Db,
+  integration: Row,
   userId: string,
   accessToken: string
 ) {
@@ -161,6 +167,33 @@ async function syncSingleAccount(
   return { imported: importedCount, updated: updatedCount, synced: syncedCount, errors };
 }
 
+/**
+ * Leva UM evento do sistema para o Google (criar ou atualizar), sem importar nada:
+ * a sincronização completa importa antes de exportar e desfaria uma remarcação.
+ */
+async function exportarEvento(supabase: Db, evento: Row, accessToken: string): Promise<{ ok: boolean; erro?: string }> {
+  const base = 'https://www.googleapis.com/calendar/v3/calendars/primary/events';
+  const response = await fetch(evento.google_event_id ? `${base}/${evento.google_event_id}` : base, {
+    method: evento.google_event_id ? 'PATCH' : 'POST',
+    headers: { 'Authorization': `Bearer ${accessToken}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      summary: evento.titulo,
+      description: evento.descricao || '',
+      location: evento.local || '',
+      start: { dateTime: evento.data_inicio, timeZone: 'America/Sao_Paulo' },
+      end: { dateTime: evento.data_fim, timeZone: 'America/Sao_Paulo' },
+      reminders: {
+        useDefault: false,
+        overrides: ((evento.lembrete_minutos as number[] | null) || []).map((minutes) => ({ method: 'popup', minutes })),
+      },
+    }),
+  });
+  if (!response.ok) return { ok: false, erro: await response.text() };
+  const criado = await response.json();
+  if (!evento.google_event_id) await supabase.from('eventos').update({ google_event_id: criado.id }).eq('id', evento.id);
+  return { ok: true };
+}
+
 serve(async (req) => {
   if (req.method === 'OPTIONS') {
     return new Response(null, { headers: corsHeaders });
@@ -199,6 +232,30 @@ serve(async (req) => {
     if (integrationError || !integrations || integrations.length === 0) {
       return new Response(JSON.stringify({ error: 'No active Google Calendar connections' }), {
         status: 404, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
+    }
+
+    // { evento_id }: exporta só esse evento (Comercial). Sem corpo: sincronização completa.
+    const corpo = await req.json().catch(() => null);
+    if (corpo?.evento_id) {
+      const { data: evento } = await supabase.from('eventos').select('*').eq('id', corpo.evento_id).eq('user_id', user.id).maybeSingle();
+      if (!evento) {
+        return new Response(JSON.stringify({ error: 'Evento não encontrado' }), {
+          status: 404, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        });
+      }
+      // Vale a primeira conta que aceitar (um evento já enviado só existe em uma delas).
+      let erro = 'Token refresh failed';
+      let ok = false;
+      for (const integration of integrations) {
+        const accessToken = await refreshAccessToken(supabase, integration, GOOGLE_CLIENT_ID!, GOOGLE_CLIENT_SECRET!);
+        if (!accessToken) continue;
+        const r = await exportarEvento(supabase, evento, accessToken);
+        if (r.ok) { ok = true; break; }
+        erro = r.erro ?? erro;
+      }
+      return new Response(JSON.stringify({ success: ok, synced: ok ? 1 : 0, errors: ok ? undefined : [{ id: evento.id, error: erro }] }), {
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       });
     }
 

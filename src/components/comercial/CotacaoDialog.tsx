@@ -108,6 +108,8 @@ export function CotacaoDialog({ open, onOpenChange, leadId, leadNome, produtos, 
   const invalidar = () => {
     qc.invalidateQueries({ queryKey: ["comercial_cotacoes"] });
     qc.invalidateQueries({ queryKey: ["comercial_auditoria"] });
+    // proposta enviada tira o lead da etapa "Pendente enviar proposta"
+    qc.invalidateQueries({ queryKey: ["comercial_leads"] });
   };
 
   const payloadAtual = (): Record<string, unknown> => ({

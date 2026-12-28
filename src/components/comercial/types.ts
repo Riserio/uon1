@@ -1,4 +1,6 @@
 export type EtapaTipo = "aberta" | "ganho" | "perdido";
+/** Pergunta feita ao mover um lead para a etapa. */
+export type EtapaAcao = "contato" | "reuniao" | "proposta";
 
 export interface ComercialFunil {
   id: string;
@@ -7,6 +9,8 @@ export interface ComercialFunil {
   descricao: string | null;
   produtos: string[];
   ativo: boolean;
+  /** Formulário sugerido ao fechar o negócio. */
+  formulario_id?: string | null;
 }
 
 export interface ComercialEtapa {
@@ -16,6 +20,7 @@ export interface ComercialEtapa {
   cor: string;
   ordem: number;
   tipo: EtapaTipo;
+  acao?: EtapaAcao | null;
 }
 
 export interface ComercialVendedor {
@@ -50,6 +55,8 @@ export interface ComercialLead {
   lider_id?: string | null;
   gerente_id?: string | null;
   arquivado_em?: string | null;
+  proximo_contato_em?: string | null;
+  reuniao_em?: string | null;
 }
 
 /** Nível do usuário no Comercial (calculado no banco: comercial_nivel). */
@@ -175,9 +182,9 @@ export const PRODUTOS_PADRAO = ["PPR", "Assistência 24 horas", "Gestão de Sini
 
 export const ETAPAS_PADRAO: Omit<ComercialEtapa, "id" | "funil_id">[] = [
   { nome: "Aberto", cor: "#64748b", ordem: 1, tipo: "aberta" },
-  { nome: "Contato feito", cor: "#3b82f6", ordem: 2, tipo: "aberta" },
-  { nome: "Reunião agendada", cor: "#8b5cf6", ordem: 3, tipo: "aberta" },
-  { nome: "Pendente enviar proposta", cor: "#f59e0b", ordem: 4, tipo: "aberta" },
+  { nome: "Contato feito", cor: "#3b82f6", ordem: 2, tipo: "aberta", acao: "contato" },
+  { nome: "Reunião agendada", cor: "#8b5cf6", ordem: 3, tipo: "aberta", acao: "reuniao" },
+  { nome: "Pendente enviar proposta", cor: "#f59e0b", ordem: 4, tipo: "aberta", acao: "proposta" },
   { nome: "Proposta enviada", cor: "#FF5515", ordem: 5, tipo: "aberta" },
   { nome: "Fechada", cor: "#16a34a", ordem: 6, tipo: "ganho" },
   { nome: "Cancelado", cor: "#dc2626", ordem: 7, tipo: "perdido" },

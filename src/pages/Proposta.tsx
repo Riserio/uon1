@@ -145,6 +145,7 @@ export default function Proposta() {
   }
 
   const whatsapp = p.contato.canais.includes("whatsapp");
+  const porEmail = p.contato.canais.includes("email");
   const jaAceita = p.estado === "aceita";
 
   const pedirCodigo = async (canal: "email" | "whatsapp") => {
@@ -334,10 +335,12 @@ export default function Proposta() {
               <div className="space-y-2">
                 <p className="text-sm">Receba um código de confirmação de 6 dígitos:</p>
                 <div className="flex flex-col sm:flex-row gap-2">
-                  <Button variant="outline" className="rounded-xl" onClick={() => pedirCodigo("email")} disabled={!!enviandoCodigo}>
-                    {enviandoCodigo === "email" ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Mail className="h-4 w-4 mr-2" />}
-                    Por e-mail ({p.contato.email})
-                  </Button>
+                  {porEmail && (
+                    <Button variant="outline" className="rounded-xl" onClick={() => pedirCodigo("email")} disabled={!!enviandoCodigo}>
+                      {enviandoCodigo === "email" ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Mail className="h-4 w-4 mr-2" />}
+                      Por e-mail ({p.contato.email})
+                    </Button>
+                  )}
                   {whatsapp && (
                     <Button variant="outline" className="rounded-xl" onClick={() => pedirCodigo("whatsapp")} disabled={!!enviandoCodigo}>
                       {enviandoCodigo === "whatsapp" ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <MessageCircle className="h-4 w-4 mr-2 text-emerald-600" />}

@@ -9,10 +9,11 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { ETAPAS_PADRAO, PRODUTOS_PADRAO, type ComercialEtapa, type ComercialFunil, type EtapaTipo } from "./types";
+import { ETAPAS_PADRAO, PRODUTOS_PADRAO, type ComercialEtapa, type ComercialFunil, type EtapaAcao, type EtapaTipo } from "./types";
+import { useFormulariosPublicados } from "./EnviarFormulario";
 import { slugify } from "./utils";
 
-type EtapaForm = { id?: string; nome: string; cor: string; tipo: EtapaTipo };
+type EtapaForm = { id?: string; nome: string; cor: string; tipo: EtapaTipo; acao: EtapaAcao | null };
 
 interface Props {
   open: boolean;
@@ -23,7 +24,18 @@ interface Props {
   onSalvo: (funilId: string) => void;
 }
 
-const TIPO_LABEL: Record<EtapaTipo, string> = { aberta: "Em andamento", ganho: "Fechado (ganho)", perdido: "Cancelado (c/ motivo)" };
+const NENHUM = "__nenhum__";
+
+/** Tipo da etapa + o que a tela pergunta quando um lead chega nela. */
+const COMPORTAMENTOS: { valor: string; tipo: EtapaTipo; acao: EtapaAcao | null; rotulo: string }[] = [
+  { valor: "aberta", tipo: "aberta", acao: null, rotulo: "Em andamento" },
+  { valor: "aberta:contato", tipo: "aberta", acao: "contato", rotulo: "Pergunta como foi o contato" },
+  { valor: "aberta:reuniao", tipo: "aberta", acao: "reuniao", rotulo: "Marca a reunião" },
+  { valor: "aberta:proposta", tipo: "aberta", acao: "proposta", rotulo: "Gera ou lembra a proposta" },
+  { valor: "ganho", tipo: "ganho", acao: null, rotulo: "Fechado (ganho)" },
+  { valor: "perdido", tipo: "perdido", acao: null, rotulo: "Cancelado (c/ motivo)" },
+];
+const comportamento = (e: EtapaForm) => (e.tipo === "aberta" && e.acao ? `aberta:${e.acao}` : e.tipo);
 
 export function FunilConfigDialog({ open, onOpenChange, funil, etapas, onSalvo }: Props) {
   const qc = useQueryClient();
@@ -34,6 +46,8 @@ export function FunilConfigDialog({ open, onOpenChange, funil, etapas, onSalvo }
   const [ativo, setAtivo] = useState(true);
   const [produtos, setProdutos] = useState<string[]>([]);
   const [novoProduto, setNovoProduto] = useState("");
+  const [formularioId, setFormularioId] = useState(NENHUM);
+  const { data: formularios = [] } = useFormulariosPublicados(open);
   const [listaEtapas, setListaEtapas] = useState<EtapaForm[]>([]);
 
   useEffect(() => {
@@ -45,10 +59,11 @@ export function FunilConfigDialog({ open, onOpenChange, funil, etapas, onSalvo }
     setAtivo(funil?.ativo ?? true);
     setProdutos(funil ? [...funil.produtos] : [...PRODUTOS_PADRAO]);
     setNovoProduto("");
+    setFormularioId(funil?.formulario_id ?? NENHUM);
     setListaEtapas(
       funil
-        ? etapas.map((e) => ({ id: e.id, nome: e.nome, cor: e.cor, tipo: e.tipo }))
-        : ETAPAS_PADRAO.map((e) => ({ nome: e.nome, cor: e.cor, tipo: e.tipo })),
+        ? etapas.map((e) => ({ id: e.id, nome: e.nome, cor: e.cor, tipo: e.tipo, acao: e.acao ?? null }))
+        : ETAPAS_PADRAO.map((e) => ({ nome: e.nome, cor: e.cor, tipo: e.tipo, acao: e.acao ?? null })),
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, funil?.id]);
@@ -72,7 +87,7 @@ export function FunilConfigDialog({ open, onOpenChange, funil, etapas, onSalvo }
       if (etapasValidas.length === 0) throw new Error("O funil precisa de pelo menos uma etapa");
       if (etapasValidas[0].tipo !== "aberta") throw new Error("A primeira etapa (onde entram os leads novos) precisa ser “Em andamento”");
 
-      const dados = { nome: nome.trim(), slug: s, descricao: descricao.trim() || null, ativo, produtos };
+      const dados = { nome: nome.trim(), slug: s, descricao: descricao.trim() || null, ativo, produtos, formulario_id: formularioId === NENHUM ? null : formularioId };
       let funilId = funil?.id;
       if (funil) {
         const { error } = await (supabase as any).from("comercial_funis").update(dados).eq("id", funil.id);
@@ -94,7 +109,7 @@ export function FunilConfigDialog({ open, onOpenChange, funil, etapas, onSalvo }
         }
       }
       for (const [i, e] of etapasValidas.entries()) {
-        const linha = { funil_id: funilId, nome: e.nome, cor: e.cor, tipo: e.tipo, ordem: i + 1 };
+        const linha = { funil_id: funilId, nome: e.nome, cor: e.cor, tipo: e.tipo, acao: e.tipo === "aberta" ? e.acao : null, ordem: i + 1 };
         const q = (supabase as any).from("comercial_etapas");
         const { error } = e.id ? await q.update(linha).eq("id", e.id) : await q.insert(linha);
         if (error) throw error;
@@ -190,8 +205,26 @@ export function FunilConfigDialog({ open, onOpenChange, funil, etapas, onSalvo }
           </div>
 
           <div className="space-y-2">
+            <Label>Formulário enviado ao fechar</Label>
+            <Select value={formularioId} onValueChange={setFormularioId}>
+              <SelectTrigger>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value={NENHUM}>Escolher na hora</SelectItem>
+                {formularios.map((f) => (
+                  <SelectItem key={f.id} value={f.id}>
+                    {f.titulo}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <p className="text-xs text-muted-foreground">Vem selecionado quando um negócio fecha. Dá para trocar em cada envio.</p>
+          </div>
+
+          <div className="space-y-2">
             <Label>Etapas do kanban</Label>
-            <p className="text-xs text-muted-foreground">A primeira etapa recebe os leads novos (inclusive os do QR code).</p>
+            <p className="text-xs text-muted-foreground">A primeira etapa recebe os leads novos (inclusive os do QR code). Ao lado, o que acontece quando um lead chega na etapa.</p>
             <div className="space-y-2">
               {listaEtapas.map((e, i) => (
                 <div key={e.id ?? `nova-${i}`} className="flex items-center gap-2">
@@ -202,14 +235,20 @@ export function FunilConfigDialog({ open, onOpenChange, funil, etapas, onSalvo }
                     className="h-9 w-9 shrink-0 cursor-pointer rounded-lg border bg-transparent p-1"
                   />
                   <Input value={e.nome} onChange={(ev) => setEtapa(i, { nome: ev.target.value })} />
-                  <Select value={e.tipo} onValueChange={(v) => setEtapa(i, { tipo: v as EtapaTipo })}>
-                    <SelectTrigger className="w-[190px] shrink-0">
+                  <Select
+                    value={comportamento(e)}
+                    onValueChange={(v) => {
+                      const c = COMPORTAMENTOS.find((x) => x.valor === v)!;
+                      setEtapa(i, { tipo: c.tipo, acao: c.acao });
+                    }}
+                  >
+                    <SelectTrigger className="w-[230px] shrink-0" aria-label={`Ao chegar em ${e.nome || "nova etapa"}`}>
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      {(Object.keys(TIPO_LABEL) as EtapaTipo[]).map((t) => (
-                        <SelectItem key={t} value={t}>
-                          {TIPO_LABEL[t]}
+                      {COMPORTAMENTOS.map((c) => (
+                        <SelectItem key={c.valor} value={c.valor}>
+                          {c.rotulo}
                         </SelectItem>
                       ))}
                     </SelectContent>
@@ -242,7 +281,7 @@ export function FunilConfigDialog({ open, onOpenChange, funil, etapas, onSalvo }
               type="button"
               variant="outline"
               size="sm"
-              onClick={() => setListaEtapas((l) => [...l, { nome: "", cor: "#64748b", tipo: "aberta" }])}
+              onClick={() => setListaEtapas((l) => [...l, { nome: "", cor: "#64748b", tipo: "aberta", acao: null }])}
             >
               <Plus className="h-4 w-4 mr-1" /> Etapa
             </Button>

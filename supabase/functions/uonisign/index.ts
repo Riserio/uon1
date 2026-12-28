@@ -36,6 +36,7 @@ import {
   enviarWhatsApp,
   layoutEmail,
   linkAssinatura,
+  linkFormulario,
   linkProposta,
   paraBase64,
   sha256Hex,
@@ -1343,7 +1344,7 @@ function valoresProposta(q: Row, lead: Row, t: Row | null, extra: Valores = {}):
   };
 }
 
-/** Vendedor envia a proposta ao cliente (e-mail obrigatório, WhatsApp opcional). */
+/** Vendedor envia a proposta ao cliente por e-mail, WhatsApp ou ambos (ao menos um). */
 async function acaoPropEnviar(c: Ctx, body: Row) {
   const q = await cotacaoDoUsuario(c, body.cotacao_id);
   const { data: pode } = await c.db.rpc("comercial_pode_editar", { _viewer: c.uid, _vendedor_id: q.vendedor_id });
@@ -1364,7 +1365,8 @@ async function acaoPropEnviar(c: Ctx, body: Row) {
   const email = String(body.email ?? "").trim().toLowerCase();
   const telefone = soDigitos(body.telefone);
   const whatsapp = Boolean(body.whatsapp);
-  if (!emailValido(email)) throw new Erro(422, "Informe um e-mail válido do cliente");
+  if (email && !emailValido(email)) throw new Erro(422, "Informe um e-mail válido do cliente");
+  if (!email && !whatsapp) throw new Erro(422, "Informe o e-mail do cliente ou envie por WhatsApp");
   if (whatsapp && telefone.length !== 11) throw new Erro(422, "Celular com WhatsApp deve ter 11 dígitos (DDD + número)");
 
   const agora = new Date();
@@ -1372,9 +1374,9 @@ async function acaoPropEnviar(c: Ctx, body: Row) {
     proposta_token: q.proposta_token ?? crypto.randomUUID(),
     proposta_enviada_em: agora.toISOString(),
     validade_ate: new Date(agora.getTime() + PROPOSTA_VALIDADE_DIAS * DIA).toISOString(),
-    cliente_email: email,
+    cliente_email: email || null,
     cliente_telefone: telefone || null,
-    proposta_canais: whatsapp ? ["email", "whatsapp"] : ["email"],
+    proposta_canais: [...(email ? ["email"] : []), ...(whatsapp ? ["whatsapp"] : [])],
     // novo envio: aceite e contrato de uma rodada recusada não valem mais
     ...(q.status === "recusada"
       ? { aceite_em: null, aceite_ip: null, aceite_user_agent: null, aceite_canal: null, aceite_contato: null, aceite_termos: null, contrato_id: null, proposta_vista_em: null }
@@ -1385,39 +1387,95 @@ async function acaoPropEnviar(c: Ctx, body: Row) {
 
   const v = valoresProposta(q2, lead, t);
   const link = String(v.link);
-  const conteudo = await emailDe(
-    c,
-    "proposta",
-    v,
-    {
-      assunto: `Proposta comercial ${v.numero} — ${v.contrato}`,
-      html: layoutEmail({
-        titulo: "Sua proposta comercial está pronta",
-        paragrafos: [
-          `Olá, ${esc(String(v.nome))}.`,
-          `A proposta <strong>${esc(String(v.contrato))}</strong> (nº ${esc(String(v.numero))}), no valor de <strong>${esc(String(v.valor))}</strong>, está disponível para a sua análise.`,
-          `Abra o link para ver os valores, dar o aceite e preencher os dados do contrato. A proposta vale até <strong>${esc(String(v.prazo))}</strong>.`,
-        ],
-        botao: { texto: "Ver proposta", url: link },
-      }),
-    },
-    { texto: "Ver proposta", url: link },
-  );
-  const mail = await enviarEmail({
-    from: await remetente(c, c.uid!),
-    para: email,
-    assunto: conteudo.assunto,
-    html: conteudo.html,
-    registro: { origem: "proposta", enviado_por: c.uid },
-  });
-  if (!mail.ok) throw new Erro(502, "Não foi possível enviar o e-mail da proposta. Tente novamente.");
+  if (email) {
+    const conteudo = await emailDe(
+      c,
+      "proposta",
+      v,
+      {
+        assunto: `Proposta comercial ${v.numero} — ${v.contrato}`,
+        html: layoutEmail({
+          titulo: "Sua proposta comercial está pronta",
+          paragrafos: [
+            `Olá, ${esc(String(v.nome))}.`,
+            `A proposta <strong>${esc(String(v.contrato))}</strong> (nº ${esc(String(v.numero))}), no valor de <strong>${esc(String(v.valor))}</strong>, está disponível para a sua análise.`,
+            `Abra o link para ver os valores, dar o aceite e preencher os dados do contrato. A proposta vale até <strong>${esc(String(v.prazo))}</strong>.`,
+          ],
+          botao: { texto: "Ver proposta", url: link },
+        }),
+      },
+      { texto: "Ver proposta", url: link },
+    );
+    const mail = await enviarEmail({
+      from: await remetente(c, c.uid!),
+      para: email,
+      assunto: conteudo.assunto,
+      html: conteudo.html,
+      registro: { origem: "proposta", enviado_por: c.uid },
+    });
+    if (!mail.ok) throw new Erro(502, "Não foi possível enviar o e-mail da proposta. Tente novamente.");
+  }
   let whatsappOk: boolean | null = null;
   if (whatsapp) whatsappOk = (await waDe(c, telefone, "proposta", v)).ok;
-  // enviar (ou reenviar depois de uma recusa) é o que coloca a cotação em "Enviada"
-  if (q.status !== "enviada") {
-    await c.db.from("comercial_cotacoes").update({ status: "enviada", recusada_em: null, motivo_recusa: null }).eq("id", q.id);
-  }
+  if (!email && !whatsappOk) throw new Erro(502, "O WhatsApp não foi entregue. Confira o número ou envie por e-mail.");
+  // enviar (ou reenviar) coloca a cotação em "Enviada"; o gatilho do banco tira
+  // o lead da etapa "Pendente enviar proposta", inclusive no reenvio
+  await c.db.from("comercial_cotacoes").update({ status: "enviada", recusada_em: null, motivo_recusa: null }).eq("id", q.id);
   return json({ ok: true, whatsapp: whatsappOk, link });
+}
+
+/** Negócio fechado: envia ao cliente o link de um formulário publicado, por e-mail e/ou WhatsApp. */
+async function acaoFormEnviar(c: Ctx, body: Row) {
+  const { data: lead } = await c.db.from("comercial_leads").select("id, nome, etapa_id, vendedor_id").eq("id", String(body.lead_id ?? "")).maybeSingle();
+  if (!lead) throw new Erro(404, "Lead não encontrado");
+  const { data: pode } = await c.db.rpc("comercial_pode_editar", { _viewer: c.uid, _vendedor_id: lead.vendedor_id });
+  if (!pode) throw new Erro(403, "Você não pode enviar mensagens para este lead");
+  const { data: form } = await c.db.from("formularios").select("id, titulo, slug, status").eq("id", String(body.formulario_id ?? "")).maybeSingle();
+  if (!form || form.status !== "publicado") throw new Erro(409, "Este formulário não está publicado");
+
+  const email = String(body.email ?? "").trim().toLowerCase();
+  const telefone = soDigitos(body.telefone);
+  const whatsapp = Boolean(body.whatsapp);
+  if (email && !emailValido(email)) throw new Erro(422, "Informe um e-mail válido do cliente");
+  if (!email && !whatsapp) throw new Erro(422, "Escolha ao menos um canal de envio");
+  if (whatsapp && telefone.length !== 11) throw new Erro(422, "Celular com WhatsApp deve ter 11 dígitos (DDD + número)");
+
+  const link = linkFormulario(form.slug);
+  const v: Valores = { nome: lead.nome, contrato: form.titulo, empresa: "Vangard Gestora", link, token: form.slug };
+  let emailOk: boolean | null = null;
+  let whatsappOk: boolean | null = null;
+  if (email) {
+    const r = await enviarEmail({
+      from: await remetente(c, c.uid!),
+      para: email,
+      assunto: `${form.titulo} — Vangard Gestora`,
+      html: layoutEmail({
+        titulo: "Falta pouco para concluir a sua contratação",
+        paragrafos: [
+          `Olá, ${esc(String(lead.nome))}.`,
+          `Para seguir, precisamos que você preencha o formulário <strong>${esc(form.titulo)}</strong>.`,
+        ],
+        botao: { texto: "Preencher formulário", url: link },
+        rodape: "Mensagem automática da Vangard Gestora. Não responda este e-mail.",
+      }),
+      registro: { origem: "formulario", enviado_por: c.uid },
+    });
+    emailOk = r.ok;
+  }
+  if (whatsapp) whatsappOk = (await waDe(c, telefone, "formulario", v)).ok;
+
+  const canais = [...(emailOk ? ["email"] : []), ...(whatsappOk ? ["whatsapp"] : [])];
+  if (canais.length) {
+    await c.db.from("comercial_lead_passos").insert({
+      lead_id: lead.id,
+      etapa_de: lead.etapa_id,
+      etapa_para: lead.etapa_id,
+      tipo: "formulario",
+      dados: { formulario: form.titulo, slug: form.slug, canais, email: emailOk ? email : undefined },
+      user_id: c.uid,
+    });
+  }
+  return json({ ok: canais.length > 0, email: emailOk, whatsapp: whatsappOk, link });
 }
 
 async function propostaPorToken(c: Ctx, token: string): Promise<Row> {
@@ -1718,6 +1776,7 @@ const INTERNAS: Record<string, (c: Ctx, b: Row) => Promise<Response>> = {
   wa_status: acaoWaStatus,
   wa_criar_padrao: acaoWaCriarPadrao,
   prop_enviar: acaoPropEnviar,
+  form_enviar: acaoFormEnviar,
 };
 
 serve(async (req) => {

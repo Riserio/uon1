@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { differenceInDays } from "date-fns";
+import { differenceInDays, format } from "date-fns";
 import { toast } from "sonner";
-import { ChevronDown, ChevronUp, MessageCircle, QrCode, Share2, User } from "lucide-react";
+import { CalendarClock, ChevronDown, ChevronUp, MessageCircle, PhoneCall, QrCode, Share2, User } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { KanbanColumn } from "@/components/KanbanColumn";
 import { Badge } from "@/components/ui/badge";
@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
 import { cn } from "@/lib/utils";
 import type { ComercialEtapa, ComercialLead, ComercialVendedor } from "./types";
+import { passoDaEtapa } from "./passos";
 import { linkWhatsapp } from "./utils";
 
 /** Cards por coluna; o resto aparece em "Ver mais" para a página não ficar longa e pesada. */
@@ -20,12 +21,15 @@ interface Props {
   etapas: ComercialEtapa[];
   leads: ComercialLead[];
   vendedores: ComercialVendedor[];
-  onAbrir: (lead: ComercialLead, etapaId?: string) => void;
+  onAbrir: (lead: ComercialLead) => void;
+  /** Etapa que pergunta algo antes de mover (contato, reunião, proposta, cancelamento). */
+  onPasso: (lead: ComercialLead, etapa: ComercialEtapa) => void;
+  onGanho: (lead: ComercialLead) => void;
   /** Só arrasta quem pode editar o lead (Líder vê a equipe em modo leitura). */
   podeMover: (lead: ComercialLead) => boolean;
 }
 
-export function ComercialKanban({ funilId, etapas, leads, vendedores, onAbrir, podeMover }: Props) {
+export function ComercialKanban({ funilId, etapas, leads, vendedores, onAbrir, onPasso, onGanho, podeMover }: Props) {
   const qc = useQueryClient();
   const [arrastando, setArrastando] = useState<string | null>(null);
   const [visiveis, setVisiveis] = useState<Record<string, number>>({});
@@ -56,12 +60,8 @@ export function ComercialKanban({ funilId, etapas, leads, vendedores, onAbrir, p
     const lead = leads.find((l) => l.id === arrastando);
     setArrastando(null);
     if (!lead || lead.etapa_id === etapa.id || !podeMover(lead)) return;
-    // Cancelamento pede motivo: abre o lead já na etapa de destino.
-    if (etapa.tipo === "perdido") {
-      onAbrir(lead, etapa.id);
-      return;
-    }
-    mover.mutate({ id: lead.id, etapaId: etapa.id });
+    if (passoDaEtapa(etapa)) return onPasso(lead, etapa);
+    mover.mutate({ id: lead.id, etapaId: etapa.id }, { onSuccess: () => etapa.tipo === "ganho" && onGanho(lead) });
   };
 
   const rolar = etapas.length > 4;
@@ -130,6 +130,21 @@ export function ComercialKanban({ funilId, etapas, leads, vendedores, onAbrir, p
                           </Badge>
                         )}
                       </div>
+                      {etapa.acao === "reuniao" && lead.reuniao_em && (
+                        <p className="text-xs flex items-center gap-1 font-medium text-violet-700 dark:text-violet-300">
+                          <CalendarClock className="h-3.5 w-3.5" /> Reunião {format(new Date(lead.reuniao_em), "dd/MM 'às' HH:mm")}
+                        </p>
+                      )}
+                      {etapa.tipo === "aberta" && lead.proximo_contato_em && (
+                        <p
+                          className={cn(
+                            "text-xs flex items-center gap-1 font-medium",
+                            new Date(lead.proximo_contato_em) < new Date() ? "text-destructive" : "text-blue-700 dark:text-blue-300",
+                          )}
+                        >
+                          <PhoneCall className="h-3.5 w-3.5" /> Follow-up {format(new Date(lead.proximo_contato_em), "dd/MM 'às' HH:mm")}
+                        </p>
+                      )}
                       {etapa.tipo === "perdido" && lead.motivo_perda && (
                         <p className="text-xs text-destructive line-clamp-2">{lead.motivo_perda}</p>
                       )}
