@@ -35,6 +35,7 @@ const VARIAVEIS: Record<string, string> = {
   assunto: "Assunto do aviso",
   empresa: "Empresa (Contratada)",
   token: "Final do link de assinatura",
+  caminho: "Caminho completo do link",
   valor: "Valor total (proposta)",
   associacao: "Associação do cliente",
   vendedor: "Vendedor responsável",
@@ -123,7 +124,8 @@ export default function MensagensDialog({ open, onOpenChange }: { open: boolean;
     const atuais = cfg.mensagens[tipo]?.parametros ?? [];
     const n = t?.variaveis ?? atuais.length;
     const parametros = Array.from({ length: n }, (_, i) => atuais[i] ?? PADRAO.mensagens[tipo]?.parametros?.[i] ?? "nome");
-    const botao = t?.url_botao ? (cfg.mensagens[tipo]?.botao ?? "token") : null;
+    // ".../{{1}}" na raiz do site precisa do caminho inteiro; ".../assinar/{{1}}" só do final
+    const botao = t?.url_botao ? (/^https?:\/\/[^/]+\/\{\{1\}\}$/.test(t.url_botao) ? "caminho" : "token") : null;
     setCfg({ ...cfg, mensagens: { ...cfg.mensagens, [tipo]: { template: nome, parametros, botao } } });
   };
 

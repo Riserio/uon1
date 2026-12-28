@@ -331,6 +331,7 @@ const valoresBase = (k: Row, s: Row | null, extra: Valores = {}): Valores => ({
   numero: k.numero,
   link: s?.link_token ? linkAssinatura(s.link_token) : "",
   token: s?.link_token ?? "",
+  caminho: s?.link_token ? `assinar/${s.link_token}` : "",
   prazo: s?.link_expires_at ? new Date(s.link_expires_at).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" }) : "",
   url_validacao: k.trust_codigo ? urlValidacao(k.trust_codigo) : "",
   codigo_verificacao: k.trust_codigo ?? "",
@@ -1338,6 +1339,7 @@ function valoresProposta(q: Row, lead: Row, t: Row | null, extra: Valores = {}):
     numero: numeroCotacao(q),
     link: q.proposta_token ? linkProposta(q.proposta_token) : "",
     token: q.proposta_token ?? "",
+    caminho: q.proposta_token ? `proposta/${q.proposta_token}` : "",
     prazo: dataBR(q.validade_ate),
     empresa: t?.contratada?.razao_social || "Vangard Gestora",
     valor: formatarMoeda(Number(q.valor) || 0),
@@ -1492,7 +1494,7 @@ async function acaoFormEnviar(c: Ctx, body: Row) {
   if (whatsapp && telefone.length !== 11) throw new Erro(422, "Celular com WhatsApp deve ter 11 dígitos (DDD + número)");
 
   const link = linkFormulario(form.slug);
-  const v: Valores = { ...(await valoresDoLead(c, lead)), link, token: form.slug };
+  const v: Valores = { ...(await valoresDoLead(c, lead)), link, token: form.slug, caminho: `f/${form.slug}` };
   const r = await enviarAoCliente(c, "formulario", v, { email: email || null, telefone: whatsapp ? telefone : null, remetente: c.uid! }, {
     assunto: "Boas-vindas à Vangard! Queremos conhecer melhor a sua associação",
     titulo: "Boas-vindas à Vangard",
