@@ -2494,6 +2494,72 @@ export type Database = {
           },
         ]
       }
+      comercial_lembretes_cliente: {
+        Row: {
+          ativo: boolean
+          cada_dias: number
+          canais: string[]
+          created_at: string
+          criado_por: string
+          email: string | null
+          encerrado_motivo: string | null
+          enviados: number
+          falhas: number
+          lead_id: string
+          max_envios: number
+          proximo_em: string
+          telefone: string | null
+          ultimo_em: string | null
+          ultimo_erro: string | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          ativo?: boolean
+          cada_dias: number
+          canais: string[]
+          created_at?: string
+          criado_por?: string
+          email?: string | null
+          encerrado_motivo?: string | null
+          enviados?: number
+          falhas?: number
+          lead_id: string
+          max_envios?: number
+          proximo_em: string
+          telefone?: string | null
+          ultimo_em?: string | null
+          ultimo_erro?: string | null
+          updated_at?: string
+        }
+        Update: {
+          ativo?: boolean
+          cada_dias?: number
+          canais?: string[]
+          created_at?: string
+          criado_por?: string
+          email?: string | null
+          encerrado_motivo?: string | null
+          enviados?: number
+          falhas?: number
+          lead_id?: string
+          max_envios?: number
+          proximo_em?: string
+          telefone?: string | null
+          ultimo_em?: string | null
+          ultimo_erro?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "comercial_lembretes_cliente_lead_id_fkey"
+            columns: ["lead_id"]
+            isOneToOne: true
+            referencedRelation: "comercial_leads"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       comercial_notificacoes: {
         Row: {
           autor_id: string | null
