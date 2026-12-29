@@ -23,7 +23,7 @@ export function preencher(texto: string, v: Valores, html: boolean): string {
 export const CABECALHO_RADAR =
   '📡 Radar do Mutualismo<div style="margin-top:4px;font-family:-apple-system,BlinkMacSystemFont,\'Segoe UI\',Roboto,Arial,sans-serif;font-size:12px;font-weight:500;color:#cbd5e1;">Notícias sobre a Proteção Patrimonial Mutualista</div>';
 
-const LOGO_UON1 = "https://uon1.com.br/assets/uon1-logo-CPDoIAps.png";
+const LOGO_UON1 = "https://mnoczwmqgignmylbvpgp.supabase.co/storage/v1/object/public/app-config/marca/uon1-logo-2026.png";
 const LOGO_VANGARD = LOGO_VANGARD_URL;
 
 export const casca = (titulo: string, cabecalho: string, conteudo: string, rodape: string) => `<!doctype html>
