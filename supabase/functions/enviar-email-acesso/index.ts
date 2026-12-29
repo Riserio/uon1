@@ -108,7 +108,7 @@ Deno.serve(async (req) => {
           <div style="max-width:600px;margin:0 auto;padding:24px 16px;">
             <div style="background-color:#ffffff;border-radius:16px;overflow:hidden;border:1px solid #e8e8ee;">
               <div style="padding:28px 32px 24px;border-bottom:1px solid #eeeef4;text-align:center;">
-                <img src="https://uon1.lovable.app/images/logo-full.png" alt="uon1" style="max-height:40px;display:inline-block;vertical-align:middle;" /><span style="display:inline-block;width:1px;height:32px;background:#e2e2ea;margin:0 18px;vertical-align:middle;"></span><span style="display:inline-block;vertical-align:middle;">${imgLogoVangard(40)}</span>
+                <img src="https://mnoczwmqgignmylbvpgp.supabase.co/storage/v1/object/public/app-config/marca/uon1-logo-2026.png" alt="uon1" style="max-height:40px;display:inline-block;vertical-align:middle;" /><span style="display:inline-block;width:1px;height:32px;background:#e2e2ea;margin:0 18px;vertical-align:middle;"></span><span style="display:inline-block;vertical-align:middle;">${imgLogoVangard(40)}</span>
               </div>
               <div style="padding:32px;">
                 <p style="margin:0 0 6px;font-size:11px;font-weight:700;letter-spacing:2px;text-transform:uppercase;color:#FF5515;">Acesso ao sistema</p>
