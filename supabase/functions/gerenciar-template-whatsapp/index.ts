@@ -1,4 +1,5 @@
 import { serve } from 'https://deno.land/std@0.177.0/http/server.ts';
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.1';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -25,6 +26,31 @@ async function discoverWaba(metaToken: string, phoneNumberId: string): Promise<s
   return d?.whatsapp_business_account?.id || null;
 }
 
+/**
+ * Só com login: consultar = equipe interna; criar, editar e excluir = admin ou
+ * superintendente. A chave pública do site não identifica ninguém.
+ */
+async function barrar(req: Request, action: string): Promise<Response | null> {
+  const token = (req.headers.get('Authorization') ?? '').replace(/^Bearer\s+/i, '');
+  if (!token) return json({ error: 'Faça login para continuar' }, 401);
+  const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, {
+    auth: { persistSession: false },
+  });
+  const { data: { user } } = await db.auth.getUser(token);
+  if (!user) return json({ error: 'Faça login para continuar' }, 401);
+
+  const [{ data: perfil }, { data: papeis }] = await Promise.all([
+    db.from('profiles').select('ativo').eq('id', user.id).maybeSingle(),
+    db.from('user_roles').select('role').eq('user_id', user.id),
+  ]);
+  const roles = (papeis ?? []).map((p: { role: string }) => p.role);
+  if (!perfil?.ativo || !roles.length || roles.includes('parceiro')) return json({ error: 'Sem permissão' }, 403);
+  if (action !== 'get' && !roles.some((r: string) => r === 'admin' || r === 'superintendente')) {
+    return json({ error: 'Somente administrador ou superintendente altera os templates da Meta' }, 403);
+  }
+  return null;
+}
+
 serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
 
@@ -40,6 +66,9 @@ serve(async (req) => {
     if (!['create', 'update', 'delete', 'get'].includes(action)) {
       return json({ error: 'action inválido (use create|update|delete|get)' }, 400);
     }
+
+    const barrado = await barrar(req, action);
+    if (barrado) return barrado;
 
     const wabaId = await discoverWaba(metaToken, phoneNumberId);
     if (!wabaId) return json({ error: 'Não foi possível descobrir WABA ID' }, 500);
