@@ -1,5 +1,6 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.1';
 import { serve } from 'https://deno.land/std@0.177.0/http/server.ts';
+import { exigirEquipeInterna } from '../_shared/exigir-login.ts';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -24,6 +25,15 @@ serve(async (req) => {
     const supabaseKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
     const supabase = createClient(supabaseUrl, supabaseKey);
 
+    const acesso = await exigirEquipeInterna(req, supabase);
+    if (!acesso.ok) {
+      return new Response(JSON.stringify({ success: false, error: acesso.erro }), {
+        status: acesso.status,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
+    }
+    const userId = acesso.userId;
+
     const body: WhatsAppRequest = await req.json();
     const { telefone, mensagem, corretora_id, template_id, tipo } = body;
 
@@ -38,16 +48,6 @@ serve(async (req) => {
     // Create WhatsApp URL using the official API
     const encodedMessage = encodeURIComponent(mensagem);
     const whatsappUrl = `https://api.whatsapp.com/send?phone=${formattedPhone}&text=${encodedMessage}`;
-
-    // Get user info for tracking
-    const authHeader = req.headers.get('Authorization');
-    let userId: string | null = null;
-    
-    if (authHeader) {
-      const token = authHeader.replace('Bearer ', '');
-      const { data: { user } } = await supabase.auth.getUser(token);
-      userId = user?.id || null;
-    }
 
     // Log the message in history
     const { error: historyError } = await supabase

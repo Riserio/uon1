@@ -1,5 +1,6 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.1';
 import { serve } from 'https://deno.land/std@0.177.0/http/server.ts';
+import { exigirEquipeInterna } from '../_shared/exigir-login.ts';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -22,6 +23,15 @@ serve(async (req) => {
     const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
     const supabaseKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
     const supabase = createClient(supabaseUrl, supabaseKey);
+
+    const acesso = await exigirEquipeInterna(req, supabase);
+    if (!acesso.ok) {
+      return new Response(JSON.stringify({ success: false, error: acesso.erro }), {
+        status: acesso.status,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
+    }
+    const userId = acesso.userId;
 
     const body: N8NWhatsAppRequest = await req.json();
     const { corretora_id, tipo, mensagem, telefone } = body;
@@ -154,15 +164,6 @@ serve(async (req) => {
       .eq('id', config.id);
 
     // Log in history
-    const authHeader = req.headers.get('Authorization');
-    let userId: string | null = null;
-    
-    if (authHeader) {
-      const token = authHeader.replace('Bearer ', '');
-      const { data: { user } } = await supabase.auth.getUser(token);
-      userId = user?.id || null;
-    }
-
     await supabase
       .from('whatsapp_historico')
       .insert({
